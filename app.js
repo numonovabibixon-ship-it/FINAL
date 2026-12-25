@@ -1,1955 +1,2205 @@
 (function () {
   'use strict';
 
-  /* ==========================================================================
-     Константы и начальные данные
-     ========================================================================== */
+  var STORAGE_KEY = 'finance_tracker_state_v1';
+  var SCHEMA_VERSION = 1;
+  var MAX_AMOUNT_MINOR = 99999999999;
 
-  const STORAGE_KEY = 'mybudget_state_v1';
-  const SCHEMA_VERSION = 1;
-  const MAX_AMOUNT_CENTS = 99999999999; // 999 999 999.99
-
-  const CURRENCIES = {
-    RUB: { symbol: '₽', locale: 'ru-RU' },
-    USD: { symbol: '$', locale: 'ru-RU' },
-    EUR: { symbol: '€', locale: 'ru-RU' },
-    KZT: { symbol: '₸', locale: 'ru-RU' },
-    BYN: { symbol: 'Br', locale: 'ru-RU' },
-    UAH: { symbol: '₴', locale: 'ru-RU' },
+  var CURRENCIES = {
+    RUB: { code: 'RUB', locale: 'ru-RU' },
+    USD: { code: 'USD', locale: 'en-US' },
+    EUR: { code: 'EUR', locale: 'de-DE' },
+    KZT: { code: 'KZT', locale: 'ru-KZ' },
+    BYN: { code: 'BYN', locale: 'ru-BY' }
   };
 
-  const MONTHS_NOMINATIVE = [
+  var MONTH_SHORT = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+  var MONTH_FULL = [
     'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
-    'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь',
+    'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'
   ];
 
-  const MONTHS_GENITIVE = [
-    'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
-    'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря',
-  ];
-
-  const MONTHS_SHORT = [
-    'янв', 'фев', 'мар', 'апр', 'май', 'июн',
-    'июл', 'авг', 'сен', 'окт', 'ноя', 'дек',
-  ];
-
-  const COLOR_SWATCHES = [
-    '#6366f1', '#0ea5e9', '#10b981', '#8b5cf6', '#f59e0b',
-    '#ec4899', '#ef4444', '#14b8a6', '#f97316', '#16a34a',
-    '#0284c7', '#64748b',
-  ];
-
-  const EMOJI_SWATCHES = {
-    expense: ['🏠', '💡', '🛒', '🔁', '🚇', '☕', '💊', '🛍️', '🎬', '🚗', '🐾', '✈️', '📚', '🏋️', '📱', '🎁'],
-    income: ['💼', '🏆', '💻', '📈', '🎁', '💰', '🏦', '🧾', '🤝', '🪙', '🎯', '📦'],
+  var PAGE_TITLES = {
+    home: 'Бюджет доходов и расходов',
+    transactions: 'Транзакции и фильтры',
+    analytics: 'Аналитика финансов'
   };
 
-  const SYSTEM_CATEGORY_IDS = {
-    expense: 'cat_exp_other',
-    income: 'cat_inc_other',
+  var CUSTOM_ICONS = [
+    '💡', '🏠', '🛒', '🔄', '🚕', '☕', '💊', '👕',
+    '🎮', '📚', '🎁', '📦', '💼', '🏆', '🛠️', '💳',
+    '🎉', '💰', '🏋️', '✈️', '🐾', '📱', '🎵', '🧾'
+  ];
+
+  var DEFAULT_CATEGORIES = [
+    { id: 'cat_exp_utilities', name: 'Коммуналка', type: 'expense', icon: '💡', color: '#f5b841', isCustom: false },
+    { id: 'cat_exp_rent', name: 'Аренда жилья', type: 'expense', icon: '🏠', color: '#d9f900', isCustom: false },
+    { id: 'cat_exp_groceries', name: 'Продукты', type: 'expense', icon: '🛒', color: '#6c8ef2', isCustom: false },
+    { id: 'cat_exp_subscriptions', name: 'Подписки', type: 'expense', icon: '🔄', color: '#a78bfa', isCustom: false },
+    { id: 'cat_exp_transport', name: 'Транспорт', type: 'expense', icon: '🚕', color: '#38bdf8', isCustom: false },
+    { id: 'cat_exp_cafe', name: 'Кафе и рестораны', type: 'expense', icon: '☕', color: '#f472b6', isCustom: false },
+    { id: 'cat_exp_health', name: 'Здоровье', type: 'expense', icon: '💊', color: '#2dd4bf', isCustom: false },
+    { id: 'cat_exp_clothes', name: 'Одежда', type: 'expense', icon: '👕', color: '#818cf8', isCustom: false },
+    { id: 'cat_exp_entertainment', name: 'Развлечения', type: 'expense', icon: '🎮', color: '#fb923c', isCustom: false },
+    { id: 'cat_exp_education', name: 'Образование', type: 'expense', icon: '📚', color: '#22d3ee', isCustom: false },
+    { id: 'cat_exp_gifts', name: 'Подарки', type: 'expense', icon: '🎁', color: '#e879f9', isCustom: false },
+    { id: 'cat_exp_other', name: 'Прочие расходы', type: 'expense', icon: '📦', color: '#94a3b8', isCustom: false },
+
+    { id: 'cat_inc_salary', name: 'Зарплата', type: 'income', icon: '💼', color: '#f5b841', isCustom: false },
+    { id: 'cat_inc_bonus', name: 'Премия', type: 'income', icon: '🏆', color: '#6c8ef2', isCustom: false },
+    { id: 'cat_inc_side', name: 'Подработка', type: 'income', icon: '🛠️', color: '#d9f900', isCustom: false },
+    { id: 'cat_inc_cashback', name: 'Кэшбэк и проценты', type: 'income', icon: '💳', color: '#34d399', isCustom: false },
+    { id: 'cat_inc_gifts', name: 'Подарки', type: 'income', icon: '🎉', color: '#f472b6', isCustom: false },
+    { id: 'cat_inc_refund', name: 'Возврат средств', type: 'income', icon: '↩️', color: '#2dd4bf', isCustom: false },
+    { id: 'cat_inc_other', name: 'Прочие доходы', type: 'income', icon: '💰', color: '#94a3b8', isCustom: false }
+  ];
+
+  var state = loadState();
+  var nowDate = new Date();
+  var ui = {
+    currentPage: parseHashRoute(),
+    selectedYear: nowDate.getFullYear(),
+    selectedQuarter: null,
+    selectedMonth: null,
+    analyticsType: 'expense',
+    filterType: 'all',
+    filterCategory: 'all',
+    filterSearch: '',
+    filterSort: 'date_desc',
+    filterDateFrom: '',
+    filterDateTo: '',
+    editingTxId: null,
+    selectedIcon: CUSTOM_ICONS[0],
+    pendingImport: null,
+    confirmCallback: null
   };
 
-  function createDefaultCategories() {
-    return [
-      // Расходы
-      { id: 'cat_exp_rent', name: 'Аренда', type: 'expense', icon: '🏠', color: '#6366f1', isSystem: false },
-      { id: 'cat_exp_utilities', name: 'Коммуналка', type: 'expense', icon: '💡', color: '#0ea5e9', isSystem: false },
-      { id: 'cat_exp_groceries', name: 'Продукты', type: 'expense', icon: '🛒', color: '#10b981', isSystem: false },
-      { id: 'cat_exp_subscriptions', name: 'Подписки', type: 'expense', icon: '🔁', color: '#8b5cf6', isSystem: false },
-      { id: 'cat_exp_transport', name: 'Транспорт', type: 'expense', icon: '🚇', color: '#f59e0b', isSystem: false },
-      { id: 'cat_exp_dining', name: 'Кафе и рестораны', type: 'expense', icon: '☕', color: '#ec4899', isSystem: false },
-      { id: 'cat_exp_health', name: 'Здоровье', type: 'expense', icon: '💊', color: '#ef4444', isSystem: false },
-      { id: 'cat_exp_shopping', name: 'Покупки', type: 'expense', icon: '🛍️', color: '#14b8a6', isSystem: false },
-      { id: 'cat_exp_fun', name: 'Развлечения', type: 'expense', icon: '🎬', color: '#f97316', isSystem: false },
-      { id: 'cat_exp_other', name: 'Другое', type: 'expense', icon: '📦', color: '#64748b', isSystem: true },
+  var formatterCache = {};
+  var dateFormatter = new Intl.DateTimeFormat('ru-RU', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  });
 
-      // Доходы
-      { id: 'cat_inc_salary', name: 'Зарплата', type: 'income', icon: '💼', color: '#16a34a', isSystem: false },
-      { id: 'cat_inc_bonus', name: 'Премия', type: 'income', icon: '🏆', color: '#059669', isSystem: false },
-      { id: 'cat_inc_side', name: 'Подработка', type: 'income', icon: '💻', color: '#0284c7', isSystem: false },
-      { id: 'cat_inc_invest', name: 'Инвестиции', type: 'income', icon: '📈', color: '#7c3aed', isSystem: false },
-      { id: 'cat_inc_gift', name: 'Подарок и кэшбэк', type: 'income', icon: '🎁', color: '#db2777', isSystem: false },
-      { id: 'cat_inc_other', name: 'Другое', type: 'income', icon: '💰', color: '#64748b', isSystem: true },
-    ];
+  var els = {};
+
+  function cacheDom() {
+    els.btnMobileMenu = document.getElementById('btn-mobile-menu');
+    els.sidebarCollapsible = document.getElementById('sidebar-collapsible');
+    els.navTxBadge = document.getElementById('nav-tx-badge');
+    els.slicerYears = document.getElementById('slicer-years');
+    els.slicerQuarters = document.getElementById('slicer-quarters');
+    els.slicerMonths = document.getElementById('slicer-months');
+
+    els.currencySelect = document.getElementById('currency-select');
+    els.themeSelect = document.getElementById('theme-select');
+    els.btnOpenCategories = document.getElementById('btn-open-categories');
+    els.btnExportJson = document.getElementById('btn-export-json');
+    els.btnExportCsv = document.getElementById('btn-export-csv');
+    els.btnOpenImport = document.getElementById('btn-open-import');
+    els.btnResetData = document.getElementById('btn-reset-data');
+
+    els.pageTitle = document.getElementById('page-title');
+    els.activePeriodLabel = document.getElementById('active-period-label');
+    els.btnQuickAdd = document.getElementById('btn-quick-add');
+
+    // Home page
+    els.kpiIncome = document.getElementById('kpi-income');
+    els.kpiIncomeBar = document.getElementById('kpi-income-bar');
+    els.kpiIncomePct = document.getElementById('kpi-income-pct');
+    els.sparkIncome = document.getElementById('spark-income');
+
+    els.kpiBalance = document.getElementById('kpi-balance');
+    els.kpiBalanceBar = document.getElementById('kpi-balance-bar');
+    els.kpiBalancePct = document.getElementById('kpi-balance-pct');
+    els.gaugeSavings = document.getElementById('gauge-savings');
+
+    els.kpiExpense = document.getElementById('kpi-expense');
+    els.kpiExpenseBar = document.getElementById('kpi-expense-bar');
+    els.kpiExpensePct = document.getElementById('kpi-expense-pct');
+    els.sparkExpense = document.getElementById('spark-expense');
+
+    els.kpiAvgExpense = document.getElementById('kpi-avg-expense');
+    els.kpiOpsBar = document.getElementById('kpi-ops-bar');
+    els.kpiOpsCount = document.getElementById('kpi-ops-count');
+    els.sparkNet = document.getElementById('spark-net');
+
+    els.chartOverviewLines = document.getElementById('chart-overview-lines');
+    els.chartIncomeCombo = document.getElementById('chart-income-combo');
+    els.chartExpenseCombo = document.getElementById('chart-expense-combo');
+    els.homeIncomeBars = document.getElementById('home-income-bars');
+    els.homeExpenseStructure = document.getElementById('home-expense-structure');
+
+    // Transactions page
+    els.formTitle = document.getElementById('form-title');
+    els.btnCancelEdit = document.getElementById('btn-cancel-edit');
+    els.txForm = document.getElementById('tx-form');
+    els.typeExpense = document.getElementById('type-expense');
+    els.typeIncome = document.getElementById('type-income');
+    els.txAmount = document.getElementById('tx-amount');
+    els.txDate = document.getElementById('tx-date');
+    els.txCategory = document.getElementById('tx-category');
+    els.txNote = document.getElementById('tx-note');
+    els.txFormError = document.getElementById('tx-form-error');
+    els.txSubmitBtn = document.getElementById('tx-submit-btn');
+
+    els.txCountBadge = document.getElementById('tx-count-badge');
+    els.btnResetFilters = document.getElementById('btn-reset-filters');
+    els.filterSearch = document.getElementById('filter-search');
+    els.filterType = document.getElementById('filter-type');
+    els.filterCategory = document.getElementById('filter-category');
+    els.filterSort = document.getElementById('filter-sort');
+    els.filterDateFrom = document.getElementById('filter-date-from');
+    els.filterDateTo = document.getElementById('filter-date-to');
+    els.txFilteredSummary = document.getElementById('tx-filtered-summary');
+    els.txList = document.getElementById('tx-list');
+    els.txEmpty = document.getElementById('tx-empty');
+    els.txEmptyDesc = document.getElementById('tx-empty-desc');
+
+    // Analytics page
+    els.analyticsBtnExpense = document.getElementById('analytics-btn-expense');
+    els.analyticsBtnIncome = document.getElementById('analytics-btn-income');
+    els.analyticsMetricsPills = document.getElementById('analytics-metrics-pills');
+    els.donutContainer = document.getElementById('donut-container');
+    els.analyticsDonutEmpty = document.getElementById('analytics-donut-empty');
+    els.categoryBreakdown = document.getElementById('category-breakdown');
+    els.analyticsListEmpty = document.getElementById('analytics-list-empty');
+    els.analyticsYearSub = document.getElementById('analytics-year-sub');
+    els.analyticsMonthlyComparison = document.getElementById('analytics-monthly-comparison');
+
+    // Modals
+    els.categoriesDialog = document.getElementById('categories-dialog');
+    els.catForm = document.getElementById('cat-form');
+    els.catName = document.getElementById('cat-name');
+    els.catType = document.getElementById('cat-type');
+    els.catIconPicker = document.getElementById('cat-icon-picker');
+    els.catColor = document.getElementById('cat-color');
+    els.catFormError = document.getElementById('cat-form-error');
+    els.catManageList = document.getElementById('cat-manage-list');
+
+    els.importDialog = document.getElementById('import-dialog');
+    els.importForm = document.getElementById('import-form');
+    els.importFile = document.getElementById('import-file');
+    els.importPreview = document.getElementById('import-preview');
+    els.importError = document.getElementById('import-error');
+    els.btnConfirmImport = document.getElementById('btn-confirm-import');
+
+    els.confirmDialog = document.getElementById('confirm-dialog');
+    els.confirmMessage = document.getElementById('confirm-dialog-message');
+    els.confirmCancelBtn = document.getElementById('confirm-cancel-btn');
+    els.confirmOkBtn = document.getElementById('confirm-ok-btn');
+
+    els.toastContainer = document.getElementById('toast-container');
   }
 
-  /* ==========================================================================
-     Утилиты: даты, деньги, строки, безопасность
-     ========================================================================== */
+  // ---------- Routing ----------
+
+  function parseHashRoute() {
+    var hash = (window.location.hash || '').replace(/^#\/?/, '').toLowerCase();
+    if (hash === 'transactions' || hash === 'analytics' || hash === 'home') {
+      return hash;
+    }
+    return 'home';
+  }
+
+  function navigateTo(page) {
+    if (!PAGE_TITLES[page]) page = 'home';
+    ui.currentPage = page;
+    if (window.location.hash !== '#' + page) {
+      window.location.hash = '#' + page;
+    }
+    if (els.sidebarCollapsible) {
+      els.sidebarCollapsible.classList.remove('is-open');
+      els.btnMobileMenu.setAttribute('aria-expanded', 'false');
+    }
+    renderApp();
+  }
+
+  // ---------- Money & Date Utils ----------
+
+  function parseAmountToMinor(raw) {
+    if (typeof raw === 'number') {
+      if (!Number.isFinite(raw) || raw <= 0) return null;
+      var rounded = Math.round(raw * 100);
+      return rounded > 0 && rounded <= MAX_AMOUNT_MINOR ? rounded : null;
+    }
+    if (typeof raw !== 'string') return null;
+    var cleaned = raw.replace(/\s+/g, '').replace(/,/g, '.');
+    if (!/^\d+(?:\.\d{1,2})?$/.test(cleaned)) return null;
+    var parts = cleaned.split('.');
+    var intPart = Number(parts[0]);
+    var fracPart = Number((parts[1] || '').padEnd(2, '0'));
+    var minor = intPart * 100 + fracPart;
+    if (!Number.isSafeInteger(minor) || minor <= 0 || minor > MAX_AMOUNT_MINOR) {
+      return null;
+    }
+    return minor;
+  }
+
+  function formatMinorPlain(amountMinor) {
+    var whole = Math.floor(Math.abs(amountMinor) / 100);
+    var frac = Math.abs(amountMinor) % 100;
+    return whole + '.' + String(frac).padStart(2, '0');
+  }
+
+  function formatMoney(amountMinor, currencyCode) {
+    var cfg = CURRENCIES[currencyCode] || CURRENCIES.RUB;
+    var key = cfg.locale + '_' + cfg.code;
+    if (!formatterCache[key]) {
+      try {
+        formatterCache[key] = new Intl.NumberFormat(cfg.locale, {
+          style: 'currency',
+          currency: cfg.code,
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        });
+      } catch (e) {
+        formatterCache[key] = new Intl.NumberFormat('ru-RU', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        });
+      }
+    }
+    return formatterCache[key].format(amountMinor / 100);
+  }
+
+  function formatCompactMoney(amountMinor, currencyCode) {
+    var abs = Math.abs(amountMinor);
+    if (abs >= 100000000) {
+      return (amountMinor / 100000000).toFixed(1) + ' млн';
+    }
+    if (abs >= 100000) {
+      return Math.round(amountMinor / 100000) + ' тыс.';
+    }
+    return formatMoney(amountMinor, currencyCode);
+  }
+
+  function formatAxisNumber(amountMinor) {
+    var val = amountMinor / 100;
+    if (Math.abs(val) >= 1000) {
+      return Math.round(val / 1000) + 'k';
+    }
+    return String(Math.round(val));
+  }
 
   function pad2(num) {
     return String(num).padStart(2, '0');
   }
 
-  function formatLocalISO(date) {
-    return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+  function toISODateLocal(date) {
+    return date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate());
   }
 
   function getTodayISO() {
-    return formatLocalISO(new Date());
+    return toISODateLocal(new Date());
   }
 
   function isValidISODate(str) {
     if (typeof str !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(str)) return false;
-    const [y, m, d] = str.split('-').map(Number);
-    const dt = new Date(y, m - 1, d);
-    return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+    var parts = str.split('-').map(Number);
+    var d = new Date(parts[0], parts[1] - 1, parts[2]);
+    return d.getFullYear() === parts[0] && d.getMonth() === parts[1] - 1 && d.getDate() === parts[2];
   }
 
-  function getMonthKey(isoDate) {
-    return isoDate.slice(0, 7); // YYYY-MM
-  }
-
-  function formatMonthKey(year, monthIndex) {
-    return `${year}-${pad2(monthIndex + 1)}`;
-  }
-
-  function addMonths(year, monthIndex, delta) {
-    const dt = new Date(year, monthIndex + delta, 1);
-    return { year: dt.getFullYear(), month: dt.getMonth() };
-  }
-
-  function getDaysInMonth(year, monthIndex) {
-    return new Date(year, monthIndex + 1, 0).getDate();
-  }
-
-  function getDaysInYear(year) {
-    return ((year % 4 === 0 && year % 100 !== 0) || year % 400 === 0) ? 366 : 365;
-  }
-
-  function formatDateHeading(isoDate) {
-    const today = new Date();
-    const todayISO = formatLocalISO(today);
-    if (isoDate === todayISO) return 'Сегодня';
-
-    const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
-    if (isoDate === formatLocalISO(yesterday)) return 'Вчера';
-
-    const [y, m, d] = isoDate.split('-').map(Number);
-    if (y === today.getFullYear()) {
-      return `${d} ${MONTHS_GENITIVE[m - 1]}`;
-    }
-    return `${d} ${MONTHS_GENITIVE[m - 1]} ${y}`;
-  }
-
-  function formatShortDate(isoDate) {
-    const [y, m, d] = isoDate.split('-').map(Number);
-    return `${d} ${MONTHS_SHORT[m - 1]} ${y}`;
-  }
-
-  function parseAmountToCents(raw) {
-    if (typeof raw !== 'string') return null;
-    const cleaned = raw.trim().replace(/\s+/g, '').replace(',', '.');
-    if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return null;
-    const value = Number(cleaned);
-    if (!Number.isFinite(value) || value <= 0) return null;
-    const cents = Math.round(value * 100);
-    if (cents <= 0 || cents > MAX_AMOUNT_CENTS) return null;
-    return cents;
-  }
-
-  function formatMoney(cents, options = {}) {
-    const currency = state.settings.currency in CURRENCIES ? state.settings.currency : 'RUB';
-    const hasFraction = Math.abs(cents) % 100 !== 0;
-    const amount = cents / 100;
-    const formatted = new Intl.NumberFormat('ru-RU', {
-      style: 'currency',
-      currency,
-      minimumFractionDigits: hasFraction ? 2 : 0,
-      maximumFractionDigits: 2,
-    }).format(Math.abs(amount));
-
-    if (options.signed) {
-      if (cents > 0) return `+${formatted}`;
-      if (cents < 0) return `−${formatted}`;
-      return formatted;
-    }
-    return cents < 0 ? `−${formatted}` : formatted;
-  }
-
-  function formatCompactNumber(value) {
-    const abs = Math.abs(value);
-    if (abs >= 1_000_000) return `${(value / 1_000_000).toFixed(abs % 1_000_000 === 0 ? 0 : 1).replace('.', ',')} млн`;
-    if (abs >= 1_000) return `${(value / 1_000).toFixed(abs >= 10_000 || abs % 1_000 === 0 ? 0 : 1).replace('.', ',')} тыс`;
-    return String(Math.round(value));
-  }
-
-  function pluralize(count, one, few, many) {
-    const n = Math.abs(count) % 100;
-    const n1 = n % 10;
-    if (n > 10 && n < 20) return many;
-    if (n1 > 1 && n1 < 5) return few;
-    if (n1 === 1) return one;
-    return many;
-  }
-
-  function escapeHtml(str) {
-    return String(str ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+  function formatDateDisplay(isoStr) {
+    if (!isValidISODate(isoStr)) return isoStr;
+    var parts = isoStr.split('-').map(Number);
+    return dateFormatter.format(new Date(parts[0], parts[1] - 1, parts[2]));
   }
 
   function generateId(prefix) {
-    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-      return `${prefix}_${crypto.randomUUID().slice(0, 12)}`;
-    }
-    return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    return prefix + '_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
   }
 
-  function isValidHexColor(color) {
-    return typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color);
+  // ---------- Storage ----------
+
+  function cloneDefaults() {
+    return DEFAULT_CATEGORIES.map(function (c) {
+      return Object.assign({}, c);
+    });
   }
 
-  function hexToRgba(hex, alpha) {
-    if (!isValidHexColor(hex)) return `rgba(100, 116, 139, ${alpha})`;
-    const r = parseInt(hex.slice(1, 3), 16);
-    const g = parseInt(hex.slice(3, 5), 16);
-    const b = parseInt(hex.slice(5, 7), 16);
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-  }
-
-  function niceMax(value) {
-    if (value <= 0) return 1000;
-    const power = Math.pow(10, Math.floor(Math.log10(value)));
-    const fraction = value / power;
-    let nice;
-    if (fraction <= 1) nice = 1;
-    else if (fraction <= 2) nice = 2;
-    else if (fraction <= 2.5) nice = 2.5;
-    else if (fraction <= 5) nice = 5;
-    else nice = 10;
-    return nice * power;
-  }
-
-  /* ==========================================================================
-     Состояние приложения и хранение
-     ========================================================================== */
-
-  const now = new Date();
-
-  let state = loadState();
-
-  const ui = {
-    periodMode: 'month', // 'month' | 'year' | 'all'
-    anchorYear: now.getFullYear(),
-    anchorMonth: now.getMonth(),
-    chartType: 'expense',
-    filters: {
-      type: 'all',
-      categoryId: 'all',
-      query: '',
-      sort: 'date_desc',
-    },
-    editingTxId: null,
-    txFormType: 'expense',
-    catTab: 'expense',
-    editingCatId: null,
-    pendingUndo: null,
-  };
-
-  function getPreferredTheme() {
-    try {
-      if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-        return 'dark';
-      }
-    } catch (_) {
-      // ignore
-    }
-    return 'light';
-  }
-
-  function createEmptyState() {
+  function createDefaultState() {
     return {
       schemaVersion: SCHEMA_VERSION,
       settings: {
         currency: 'RUB',
-        theme: getPreferredTheme(),
+        locale: 'ru-RU',
+        theme: 'dark'
       },
-      categories: createDefaultCategories(),
-      transactions: [],
+      categories: cloneDefaults(),
+      transactions: []
     };
   }
 
-  function ensureSystemCategories(categories) {
-    const result = [...categories];
-    const defaults = createDefaultCategories();
-    (['expense', 'income']).forEach((type) => {
-      const sysId = SYSTEM_CATEGORY_IDS[type];
-      if (!result.some((c) => c.id === sysId)) {
-        const def = defaults.find((d) => d.id === sysId);
-        if (def) result.push({ ...def });
+  function ensureFallbackCategories(categories) {
+    var byId = {};
+    categories.forEach(function (c) { byId[c.id] = c; });
+    DEFAULT_CATEGORIES.forEach(function (def) {
+      if ((def.id === 'cat_exp_other' || def.id === 'cat_inc_other') && !byId[def.id]) {
+        categories.push(Object.assign({}, def));
       }
     });
-    return result;
+    return categories;
   }
 
-  function normalizeState(raw) {
-    const base = createEmptyState();
-    if (!raw || typeof raw !== 'object') return base;
-
-    const settings = {
-      currency: raw.settings && raw.settings.currency in CURRENCIES ? raw.settings.currency : 'RUB',
-      theme: raw.settings && (raw.settings.theme === 'dark' || raw.settings.theme === 'light')
-        ? raw.settings.theme
-        : getPreferredTheme(),
+  function sanitizeCategory(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    if (typeof raw.id !== 'string' || !raw.id) return null;
+    if (raw.type !== 'expense' && raw.type !== 'income') return null;
+    var name = typeof raw.name === 'string' ? raw.name.trim().slice(0, 32) : '';
+    if (!name) return null;
+    return {
+      id: raw.id,
+      name: name,
+      type: raw.type,
+      icon: typeof raw.icon === 'string' && raw.icon.trim() ? raw.icon.trim().slice(0, 4) : '📦',
+      color: typeof raw.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.color) ? raw.color : '#94a3b8',
+      isCustom: Boolean(raw.isCustom)
     };
+  }
 
-    const rawCats = Array.isArray(raw.categories) ? raw.categories : createDefaultCategories();
-    const seenCatIds = new Set();
-    const categories = [];
+  function sanitizeTransaction(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    if (typeof raw.id !== 'string' || !raw.id) return null;
+    if (raw.type !== 'expense' && raw.type !== 'income') return null;
+    if (!isValidISODate(raw.date)) return null;
 
-    for (const c of rawCats) {
-      if (!c || typeof c !== 'object') continue;
-      const type = c.type === 'income' ? 'income' : (c.type === 'expense' ? 'expense' : null);
-      const id = typeof c.id === 'string' && c.id.trim() ? c.id.trim() : null;
-      const name = typeof c.name === 'string' ? c.name.trim().slice(0, 32) : '';
-      if (!type || !id || !name || seenCatIds.has(id)) continue;
-      seenCatIds.add(id);
-      categories.push({
-        id,
-        name,
-        type,
-        icon: typeof c.icon === 'string' && c.icon.trim() ? c.icon.trim().slice(0, 4) : '🏷️',
-        color: isValidHexColor(c.color) ? c.color : '#64748b',
-        isSystem: id === SYSTEM_CATEGORY_IDS[type] || Boolean(c.isSystem),
-      });
+    var amountMinor = null;
+    if (Number.isSafeInteger(raw.amountMinor) && raw.amountMinor > 0 && raw.amountMinor <= MAX_AMOUNT_MINOR) {
+      amountMinor = raw.amountMinor;
+    } else if (raw.amount !== undefined) {
+      amountMinor = parseAmountToMinor(raw.amount);
     }
+    if (amountMinor === null) return null;
 
-    const ensuredCategories = ensureSystemCategories(categories);
-    const catMap = new Map(ensuredCategories.map((c) => [c.id, c]));
-
-    const rawTxs = Array.isArray(raw.transactions) ? raw.transactions : [];
-    const seenTxIds = new Set();
-    const transactions = [];
-
-    for (const t of rawTxs) {
-      if (!t || typeof t !== 'object') continue;
-      const type = t.type === 'income' ? 'income' : (t.type === 'expense' ? 'expense' : null);
-      const id = typeof t.id === 'string' && t.id.trim() ? t.id.trim() : generateId('tx');
-      const amountCents = Number.isInteger(t.amountCents) ? t.amountCents : Math.round(Number(t.amountCents));
-      const date = isValidISODate(t.date) ? t.date : null;
-      if (!type || !date || !Number.isFinite(amountCents) || amountCents <= 0 || amountCents > MAX_AMOUNT_CENTS) {
-        continue;
-      }
-      if (seenTxIds.has(id)) continue;
-      seenTxIds.add(id);
-
-      let categoryId = typeof t.categoryId === 'string' ? t.categoryId : SYSTEM_CATEGORY_IDS[type];
-      const cat = catMap.get(categoryId);
-      if (!cat || cat.type !== type) {
-        categoryId = SYSTEM_CATEGORY_IDS[type];
-      }
-
-      const timestamp = typeof t.createdAt === 'string' ? t.createdAt : new Date().toISOString();
-      transactions.push({
-        id,
-        type,
-        amountCents,
-        categoryId,
-        date,
-        note: typeof t.note === 'string' ? t.note.trim().slice(0, 160) : '',
-        createdAt: timestamp,
-        updatedAt: typeof t.updatedAt === 'string' ? t.updatedAt : timestamp,
-      });
-    }
+    var fallbackCat = raw.type === 'income' ? 'cat_inc_other' : 'cat_exp_other';
+    var categoryId = typeof raw.categoryId === 'string' && raw.categoryId ? raw.categoryId : fallbackCat;
+    var note = typeof raw.note === 'string' ? raw.note.trim().slice(0, 120) : '';
+    var nowISO = new Date().toISOString();
 
     return {
-      schemaVersion: SCHEMA_VERSION,
-      settings,
-      categories: ensuredCategories,
-      transactions,
+      id: raw.id,
+      type: raw.type,
+      amountMinor: amountMinor,
+      categoryId: categoryId,
+      date: raw.date,
+      note: note,
+      createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : nowISO,
+      updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : nowISO
     };
   }
 
   function loadState() {
+    var fallback = createDefaultState();
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (!saved) return createEmptyState();
-      const parsed = JSON.parse(saved);
-      return normalizeState(parsed);
-    } catch (_) {
-      return createEmptyState();
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return fallback;
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return fallback;
+
+      var currency = parsed.settings && CURRENCIES[parsed.settings.currency] ? parsed.settings.currency : 'RUB';
+      var theme = parsed.settings && (parsed.settings.theme === 'light' || parsed.settings.theme === 'dark')
+        ? parsed.settings.theme
+        : 'dark';
+
+      var categories = Array.isArray(parsed.categories)
+        ? parsed.categories.map(sanitizeCategory).filter(Boolean)
+        : cloneDefaults();
+      if (categories.length === 0) categories = cloneDefaults();
+      categories = ensureFallbackCategories(categories);
+
+      var transactions = Array.isArray(parsed.transactions)
+        ? parsed.transactions.map(sanitizeTransaction).filter(Boolean)
+        : [];
+
+      return {
+        schemaVersion: SCHEMA_VERSION,
+        settings: {
+          currency: currency,
+          locale: CURRENCIES[currency].locale,
+          theme: theme
+        },
+        categories: categories,
+        transactions: transactions
+      };
+    } catch (e) {
+      return fallback;
     }
   }
 
   function saveState() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      return true;
-    } catch (_) {
-      showToast('Не удалось сохранить данные в браузере (хранилище переполнено или заблокировано).', 'error');
-      return false;
+    } catch (e) {
+      showToast('Не удалось сохранить данные: хранилище браузера переполнено');
     }
   }
 
-  /* ==========================================================================
-     Ссылки на DOM-элементы
-     ========================================================================== */
+  // ---------- Selectors & Analytics ----------
 
-  const els = {
-    html: document.documentElement,
-    periodBtns: document.querySelectorAll('[data-period]'),
-    periodNav: document.getElementById('period-nav'),
-    periodLabel: document.getElementById('period-label'),
-    btnPeriodPrev: document.getElementById('btn-period-prev'),
-    btnPeriodNext: document.getElementById('btn-period-next'),
-    btnPeriodToday: document.getElementById('btn-period-today'),
-
-    kpiBalanceBadge: document.getElementById('kpi-balance-badge'),
-    kpiBalanceValue: document.getElementById('kpi-balance-value'),
-    kpiBalanceMeta: document.getElementById('kpi-balance-meta'),
-    kpiIncomeValue: document.getElementById('kpi-income-value'),
-    kpiIncomeMeta: document.getElementById('kpi-income-meta'),
-    kpiExpenseValue: document.getElementById('kpi-expense-value'),
-    kpiExpenseMeta: document.getElementById('kpi-expense-meta'),
-    kpiSavingsValue: document.getElementById('kpi-savings-value'),
-    kpiSavingsMeta: document.getElementById('kpi-savings-meta'),
-
-    chartTypeBtns: document.querySelectorAll('[data-chart-type]'),
-    donutContainer: document.getElementById('donut-container'),
-    barSubtitle: document.getElementById('bar-subtitle'),
-    barContainer: document.getElementById('bar-chart-container'),
-    tooltip: document.getElementById('chart-tooltip'),
-
-    historySummary: document.getElementById('history-summary'),
-    btnResetFilters: document.getElementById('btn-reset-filters'),
-    filterTypeBtns: document.querySelectorAll('[data-filter-type]'),
-    filterCategory: document.getElementById('filter-category'),
-    filterSearch: document.getElementById('filter-search'),
-    filterSort: document.getElementById('filter-sort'),
-    txList: document.getElementById('tx-list'),
-
-    // Модалка операции
-    txModal: document.getElementById('tx-modal'),
-    txModalTitle: document.getElementById('tx-modal-title'),
-    txForm: document.getElementById('tx-form'),
-    txTypeBtns: document.querySelectorAll('[data-tx-type]'),
-    txAmount: document.getElementById('tx-amount'),
-    txCurrencySymbol: document.getElementById('tx-currency-symbol'),
-    txCategory: document.getElementById('tx-category'),
-    txDate: document.getElementById('tx-date'),
-    txNote: document.getElementById('tx-note'),
-    txFormError: document.getElementById('tx-form-error'),
-    btnTxSaveMore: document.getElementById('btn-tx-save-more'),
-    btnTxSubmit: document.getElementById('btn-tx-submit'),
-
-    // Модалка категорий
-    catModal: document.getElementById('categories-modal'),
-    catTabBtns: document.querySelectorAll('[data-cat-tab]'),
-    catList: document.getElementById('cat-list'),
-    catForm: document.getElementById('cat-form'),
-    catEditorTitle: document.getElementById('cat-editor-title'),
-    catName: document.getElementById('cat-name'),
-    catIcon: document.getElementById('cat-icon'),
-    catColor: document.getElementById('cat-color'),
-    emojiSwatches: document.getElementById('emoji-swatches'),
-    colorSwatches: document.getElementById('color-swatches'),
-    catFormError: document.getElementById('cat-form-error'),
-    btnCatCancelEdit: document.getElementById('btn-cat-cancel-edit'),
-    btnCatSubmit: document.getElementById('btn-cat-submit'),
-
-    // Модалка данных
-    dataModal: document.getElementById('data-modal'),
-    settingsCurrency: document.getElementById('settings-currency'),
-    btnExportJson: document.getElementById('btn-export-json'),
-    btnExportCsv: document.getElementById('btn-export-csv'),
-    inputImportJson: document.getElementById('input-import-json'),
-    btnLoadDemo: document.getElementById('btn-load-demo'),
-    btnClearRequest: document.getElementById('btn-clear-request'),
-    clearConfirmInline: document.getElementById('clear-confirm-inline'),
-    btnClearConfirm: document.getElementById('btn-clear-confirm'),
-    btnClearCancel: document.getElementById('btn-clear-cancel'),
-
-    // Верхние кнопки
-    btnAddTx: document.getElementById('btn-add-tx'),
-    btnOpenCategories: document.getElementById('btn-open-categories'),
-    btnOpenData: document.getElementById('btn-open-data'),
-    btnToggleTheme: document.getElementById('btn-toggle-theme'),
-    btnQuickManageCats: document.getElementById('btn-quick-manage-cats'),
-
-    toastContainer: document.getElementById('toast-container'),
-  };
-
-  /* ==========================================================================
-     Вычисления и выборки
-     ========================================================================== */
-
-  function getCategoryById(id) {
-    return state.categories.find((c) => c.id === id) || null;
+  function buildCategoryMap(categories) {
+    var map = {};
+    categories.forEach(function (c) { map[c.id] = c; });
+    return map;
   }
 
-  function getPeriodTransactions() {
-    if (ui.periodMode === 'all') return state.transactions;
-    if (ui.periodMode === 'year') {
-      const prefix = `${ui.anchorYear}-`;
-      return state.transactions.filter((t) => t.date.startsWith(prefix));
-    }
-    const prefix = formatMonthKey(ui.anchorYear, ui.anchorMonth);
-    return state.transactions.filter((t) => t.date.startsWith(prefix));
-  }
-
-  function getPeriodDaysCount(periodTxs) {
-    const today = new Date();
-    if (ui.periodMode === 'month') {
-      if (ui.anchorYear === today.getFullYear() && ui.anchorMonth === today.getMonth()) {
-        return Math.max(1, today.getDate());
-      }
-      return getDaysInMonth(ui.anchorYear, ui.anchorMonth);
-    }
-    if (ui.periodMode === 'year') {
-      if (ui.anchorYear === today.getFullYear()) {
-        const start = new Date(ui.anchorYear, 0, 1);
-        return Math.max(1, Math.floor((today - start) / 86400000) + 1);
-      }
-      return getDaysInYear(ui.anchorYear);
-    }
-    if (periodTxs.length === 0) return 1;
-    const dates = periodTxs.map((t) => t.date).sort();
-    const first = new Date(dates[0] + 'T00:00:00');
-    const last = new Date(dates[dates.length - 1] + 'T00:00:00');
-    return Math.max(1, Math.round((last - first) / 86400000) + 1);
-  }
-
-  function computeTotals(txs) {
-    let incomeCents = 0;
-    let expenseCents = 0;
-    let incomeCount = 0;
-    let expenseCount = 0;
-
-    for (const t of txs) {
-      if (t.type === 'income') {
-        incomeCents += t.amountCents;
-        incomeCount += 1;
-      } else {
-        expenseCents += t.amountCents;
-        expenseCount += 1;
-      }
-    }
-
+  function getCategoryOrFallback(categoryMap, categoryId, txType) {
+    if (categoryMap[categoryId]) return categoryMap[categoryId];
+    var fallbackId = txType === 'income' ? 'cat_inc_other' : 'cat_exp_other';
+    if (categoryMap[fallbackId]) return categoryMap[fallbackId];
     return {
-      incomeCents,
-      expenseCents,
-      balanceCents: incomeCents - expenseCents,
-      incomeCount,
-      expenseCount,
+      id: fallbackId,
+      name: 'Без категории',
+      type: txType,
+      icon: '📦',
+      color: '#94a3b8',
+      isCustom: false
     };
   }
 
-  function getFilteredTransactions(periodTxs) {
-    const query = ui.filters.query.trim().toLowerCase();
-    const filtered = periodTxs.filter((t) => {
-      if (ui.filters.type !== 'all' && t.type !== ui.filters.type) return false;
-      if (ui.filters.categoryId !== 'all' && t.categoryId !== ui.filters.categoryId) return false;
+  function getAvailableYears() {
+    var currentYear = new Date().getFullYear();
+    var set = {};
+    set[currentYear - 1] = true;
+    set[currentYear] = true;
+    state.transactions.forEach(function (tx) {
+      var y = Number(tx.date.slice(0, 4));
+      if (y) set[y] = true;
+    });
+    return Object.keys(set).map(Number).sort(function (a, b) { return a - b; });
+  }
+
+  function getSlicerPeriodLabel() {
+    var parts = [];
+    if (ui.selectedYear !== null) {
+      parts.push(ui.selectedYear + ' год');
+    } else {
+      parts.push('Все годы');
+    }
+    if (ui.selectedMonth !== null) {
+      parts.push(MONTH_FULL[ui.selectedMonth]);
+    } else if (ui.selectedQuarter !== null) {
+      parts.push('Квартал ' + ui.selectedQuarter);
+    }
+    return parts.join(' · ');
+  }
+
+  function filterBySlicers(transactions) {
+    return transactions.filter(function (tx) {
+      var y = Number(tx.date.slice(0, 4));
+      var m = Number(tx.date.slice(5, 7)) - 1;
+      if (ui.selectedYear !== null && y !== ui.selectedYear) return false;
+      if (ui.selectedQuarter !== null) {
+        var q = Math.floor(m / 3) + 1;
+        if (q !== ui.selectedQuarter) return false;
+      }
+      if (ui.selectedMonth !== null && m !== ui.selectedMonth) return false;
+      return true;
+    });
+  }
+
+  function filterHistoryTransactions(periodTransactions, categoryMap) {
+    var query = ui.filterSearch.trim().toLowerCase();
+    var hasCustomFrom = isValidISODate(ui.filterDateFrom);
+    var hasCustomTo = isValidISODate(ui.filterDateTo);
+
+    var source = (hasCustomFrom || hasCustomTo) ? state.transactions : periodTransactions;
+
+    return source.filter(function (tx) {
+      if (hasCustomFrom && tx.date < ui.filterDateFrom) return false;
+      if (hasCustomTo && tx.date > ui.filterDateTo) return false;
+      if (ui.filterType !== 'all' && tx.type !== ui.filterType) return false;
+      if (ui.filterCategory !== 'all' && tx.categoryId !== ui.filterCategory) return false;
       if (query) {
-        const cat = getCategoryById(t.categoryId);
-        const catName = cat ? cat.name.toLowerCase() : '';
-        const note = (t.note || '').toLowerCase();
-        if (!catName.includes(query) && !note.includes(query)) return false;
+        var cat = getCategoryOrFallback(categoryMap, tx.categoryId, tx.type);
+        if (tx.note.toLowerCase().indexOf(query) === -1 && cat.name.toLowerCase().indexOf(query) === -1) {
+          return false;
+        }
       }
       return true;
     });
+  }
 
-    filtered.sort((a, b) => {
-      switch (ui.filters.sort) {
-        case 'date_asc':
-          return a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt);
-        case 'amount_desc':
-          return b.amountCents - a.amountCents || b.date.localeCompare(a.date);
-        case 'amount_asc':
-          return a.amountCents - b.amountCents || b.date.localeCompare(a.date);
-        case 'date_desc':
-        default:
-          return b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt);
+  function sortTransactions(transactions, sortBy) {
+    return transactions.slice().sort(function (a, b) {
+      if (sortBy === 'date_asc') {
+        if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+        return a.createdAt < b.createdAt ? -1 : 1;
+      }
+      if (sortBy === 'amount_desc') {
+        if (a.amountMinor !== b.amountMinor) return b.amountMinor - a.amountMinor;
+        return b.date.localeCompare(a.date);
+      }
+      if (sortBy === 'amount_asc') {
+        if (a.amountMinor !== b.amountMinor) return a.amountMinor - b.amountMinor;
+        return b.date.localeCompare(a.date);
+      }
+      if (a.date !== b.date) return b.date.localeCompare(a.date);
+      return b.createdAt.localeCompare(a.createdAt);
+    });
+  }
+
+  function calculateSummary(transactions) {
+    var incomeMinor = 0;
+    var expenseMinor = 0;
+    var expenseCount = 0;
+    var incomeCount = 0;
+
+    transactions.forEach(function (tx) {
+      if (tx.type === 'income') {
+        incomeMinor += tx.amountMinor;
+        incomeCount += 1;
+      } else {
+        expenseMinor += tx.amountMinor;
+        expenseCount += 1;
       }
     });
 
-    return filtered;
+    var balanceMinor = incomeMinor - expenseMinor;
+    var savingsRate = incomeMinor > 0 ? (balanceMinor / incomeMinor) * 100 : null;
+    var avgExpenseMinor = expenseCount > 0 ? Math.round(expenseMinor / expenseCount) : 0;
+
+    return {
+      incomeMinor: incomeMinor,
+      expenseMinor: expenseMinor,
+      balanceMinor: balanceMinor,
+      savingsRate: savingsRate,
+      avgExpenseMinor: avgExpenseMinor,
+      expenseCount: expenseCount,
+      incomeCount: incomeCount,
+      totalCount: transactions.length
+    };
   }
 
-  function hasActiveFilters() {
-    return (
-      ui.filters.type !== 'all' ||
-      ui.filters.categoryId !== 'all' ||
-      ui.filters.query.trim() !== '' ||
-      ui.filters.sort !== 'date_desc'
+  function calculateCategoryBreakdown(transactions, categoryMap, type) {
+    var totals = {};
+    var grandTotal = 0;
+
+    transactions.forEach(function (tx) {
+      if (tx.type !== type) return;
+      var cat = getCategoryOrFallback(categoryMap, tx.categoryId, type);
+      if (!totals[cat.id]) {
+        totals[cat.id] = { category: cat, totalMinor: 0, count: 0 };
+      }
+      totals[cat.id].totalMinor += tx.amountMinor;
+      totals[cat.id].count += 1;
+      grandTotal += tx.amountMinor;
+    });
+
+    var items = Object.keys(totals).map(function (id) {
+      var entry = totals[id];
+      return {
+        category: entry.category,
+        totalMinor: entry.totalMinor,
+        count: entry.count,
+        percent: grandTotal > 0 ? (entry.totalMinor / grandTotal) * 100 : 0
+      };
+    });
+
+    items.sort(function (a, b) { return b.totalMinor - a.totalMinor; });
+    return { items: items, totalMinor: grandTotal };
+  }
+
+  function calculateMonthlySeries(targetYear) {
+    var income = [];
+    var expense = [];
+    var balance = [];
+    for (var i = 0; i < 12; i++) {
+      income.push(0);
+      expense.push(0);
+      balance.push(0);
+    }
+
+    state.transactions.forEach(function (tx) {
+      var y = Number(tx.date.slice(0, 4));
+      if (targetYear !== null && y !== targetYear) return;
+      var m = Number(tx.date.slice(5, 7)) - 1;
+      if (m < 0 || m > 11) return;
+      if (tx.type === 'income') income[m] += tx.amountMinor;
+      else expense[m] += tx.amountMinor;
+    });
+
+    for (var j = 0; j < 12; j++) {
+      balance[j] = income[j] - expense[j];
+    }
+
+    return { income: income, expense: expense, balance: balance };
+  }
+
+  // ---------- Safe DOM Helper ----------
+
+  function createEl(tag, opts, children) {
+    var node = document.createElement(tag);
+    if (opts) {
+      if (opts.className) node.className = opts.className;
+      if (opts.text !== undefined) node.textContent = opts.text;
+      if (opts.attrs) {
+        Object.keys(opts.attrs).forEach(function (k) { node.setAttribute(k, opts.attrs[k]); });
+      }
+      if (opts.dataset) {
+        Object.keys(opts.dataset).forEach(function (k) { node.dataset[k] = opts.dataset[k]; });
+      }
+    }
+    if (Array.isArray(children)) {
+      children.forEach(function (c) { if (c) node.appendChild(c); });
+    }
+    return node;
+  }
+
+  function svgEl(tag, attrs) {
+    var el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (k) { el.setAttribute(k, String(attrs[k])); });
+    }
+    return el;
+  }
+
+  // ---------- SVG Chart Builders ----------
+
+  function renderSparkline(container, values, strokeColor) {
+    container.textContent = '';
+    var w = 82;
+    var h = 44;
+    var pad = 5;
+    var svg = svgEl('svg', { viewBox: '0 0 ' + w + ' ' + h, class: 'chart-svg' });
+
+    var min = Math.min.apply(null, values);
+    var max = Math.max.apply(null, values);
+    if (min === max) {
+      min = min - 1;
+      max = max + 1;
+    }
+
+    var points = values.map(function (v, idx) {
+      var x = pad + (idx / (values.length - 1)) * (w - pad * 2);
+      var y = h - pad - ((v - min) / (max - min)) * (h - pad * 2);
+      return x.toFixed(1) + ',' + y.toFixed(1);
+    }).join(' ');
+
+    svg.appendChild(svgEl('polyline', {
+      fill: 'none',
+      stroke: strokeColor,
+      'stroke-width': '2',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      points: points
+    }));
+
+    container.appendChild(svg);
+  }
+
+  function renderSavingsGauge(container, savingsRate) {
+    container.textContent = '';
+    var size = 68;
+    var r = 25;
+    var c = 2 * Math.PI * r;
+    var pct = savingsRate === null ? 0 : Math.max(0, Math.min(100, savingsRate));
+    var dash = (pct / 100) * c;
+
+    var svg = svgEl('svg', { viewBox: '0 0 68 68', class: 'chart-svg' });
+    svg.appendChild(svgEl('circle', {
+      cx: 34, cy: 34, r: r,
+      fill: 'none',
+      stroke: 'var(--bar-track)',
+      'stroke-width': 6
+    }));
+    svg.appendChild(svgEl('circle', {
+      cx: 34, cy: 34, r: r,
+      fill: 'none',
+      stroke: 'var(--blue)',
+      'stroke-width': 6,
+      'stroke-linecap': 'round',
+      'stroke-dasharray': dash.toFixed(2) + ' ' + c.toFixed(2),
+      transform: 'rotate(-90 34 34)'
+    }));
+
+    var label = createEl('span', {
+      className: 'kpi-gauge-label',
+      text: savingsRate === null ? '—' : Math.round(savingsRate) + '%'
+    });
+
+    container.appendChild(svg);
+    container.appendChild(label);
+  }
+
+  function renderOverviewLinesChart(container, series) {
+    container.textContent = '';
+    var w = 440;
+    var h = 190;
+    var padL = 40;
+    var padR = 12;
+    var padT = 12;
+    var padB = 24;
+    var plotW = w - padL - padR;
+    var plotH = h - padT - padB;
+
+    var allVals = series.income.concat(series.expense, series.balance, [0]);
+    var minV = Math.min.apply(null, allVals);
+    var maxV = Math.max.apply(null, allVals);
+    if (maxV === minV) maxV = minV + 10000;
+
+    var svg = svgEl('svg', { viewBox: '0 0 ' + w + ' ' + h, class: 'chart-svg' });
+
+    function yPos(val) {
+      return padT + plotH - ((val - minV) / (maxV - minV)) * plotH;
+    }
+
+    function xPos(idx) {
+      return padL + (idx / 11) * plotW;
+    }
+
+    // Horizontal grid
+    for (var g = 0; g <= 4; g++) {
+      var val = minV + (g / 4) * (maxV - minV);
+      var gy = yPos(val);
+      svg.appendChild(svgEl('line', {
+        x1: padL, y1: gy, x2: w - padR, y2: gy,
+        stroke: 'var(--grid-line)', 'stroke-width': 1
+      }));
+      var txt = svgEl('text', {
+        x: padL - 6, y: gy + 3, 'text-anchor': 'end', class: 'chart-axis-text'
+      });
+      txt.textContent = formatAxisNumber(val);
+      svg.appendChild(txt);
+    }
+
+    // X month labels
+    for (var m = 0; m < 12; m++) {
+      var mx = xPos(m);
+      var mTxt = svgEl('text', {
+        x: mx, y: h - 6, 'text-anchor': 'middle', class: 'chart-axis-text'
+      });
+      mTxt.textContent = MONTH_SHORT[m];
+      svg.appendChild(mTxt);
+    }
+
+    var lines = [
+      { data: series.income, color: 'var(--gold)' },
+      { data: series.balance, color: 'var(--blue)' },
+      { data: series.expense, color: 'var(--lime)' }
+    ];
+
+    lines.forEach(function (line) {
+      var pts = line.data.map(function (v, idx) {
+        return xPos(idx).toFixed(1) + ',' + yPos(v).toFixed(1);
+      }).join(' ');
+      svg.appendChild(svgEl('polyline', {
+        fill: 'none',
+        stroke: line.color,
+        'stroke-width': 2.2,
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+        points: pts
+      }));
+    });
+
+    container.appendChild(svg);
+  }
+
+  function renderComboBarLineChart(container, values, lineColor) {
+    container.textContent = '';
+    var w = 440;
+    var h = 190;
+    var padL = 40;
+    var padR = 12;
+    var padT = 12;
+    var padB = 24;
+    var plotW = w - padL - padR;
+    var plotH = h - padT - padB;
+
+    var maxV = Math.max.apply(null, values.concat([10000]));
+    var svg = svgEl('svg', { viewBox: '0 0 ' + w + ' ' + h, class: 'chart-svg' });
+
+    function yPos(v) {
+      return padT + plotH - (v / maxV) * plotH;
+    }
+
+    var step = plotW / 12;
+    var barW = Math.max(8, step * 0.56);
+
+    for (var g = 0; g <= 4; g++) {
+      var val = (g / 4) * maxV;
+      var gy = yPos(val);
+      svg.appendChild(svgEl('line', {
+        x1: padL, y1: gy, x2: w - padR, y2: gy,
+        stroke: 'var(--grid-line)', 'stroke-width': 1
+      }));
+      var txt = svgEl('text', {
+        x: padL - 6, y: gy + 3, 'text-anchor': 'end', class: 'chart-axis-text'
+      });
+      txt.textContent = formatAxisNumber(val);
+      svg.appendChild(txt);
+    }
+
+    var pts = [];
+    values.forEach(function (v, idx) {
+      var cx = padL + idx * step + step / 2;
+      var topY = yPos(v);
+      var barH = Math.max(0, padT + plotH - topY);
+
+      svg.appendChild(svgEl('rect', {
+        x: (cx - barW / 2).toFixed(1),
+        y: topY.toFixed(1),
+        width: barW.toFixed(1),
+        height: barH.toFixed(1),
+        rx: 2,
+        fill: 'var(--bar-muted)',
+        opacity: '0.55'
+      }));
+
+      pts.push(cx.toFixed(1) + ',' + topY.toFixed(1));
+
+      var mTxt = svgEl('text', {
+        x: cx, y: h - 6, 'text-anchor': 'middle', class: 'chart-axis-text'
+      });
+      mTxt.textContent = MONTH_SHORT[idx];
+      svg.appendChild(mTxt);
+    });
+
+    svg.appendChild(svgEl('polyline', {
+      fill: 'none',
+      stroke: lineColor,
+      'stroke-width': 2.4,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      points: pts.join(' ')
+    }));
+
+    values.forEach(function (v, idx) {
+      var cx = padL + idx * step + step / 2;
+      var cy = yPos(v);
+      svg.appendChild(svgEl('circle', {
+        cx: cx.toFixed(1), cy: cy.toFixed(1), r: 2.6, fill: lineColor
+      }));
+    });
+
+    container.appendChild(svg);
+  }
+
+  function renderMonthlyComparisonChart(container, series) {
+    container.textContent = '';
+    var w = 880;
+    var h = 240;
+    var padL = 46;
+    var padR = 16;
+    var padT = 16;
+    var padB = 26;
+    var plotW = w - padL - padR;
+    var plotH = h - padT - padB;
+
+    var all = series.income.concat(series.expense, series.balance, [0, 10000]);
+    var minV = Math.min.apply(null, all);
+    var maxV = Math.max.apply(null, all);
+    if (maxV === minV) maxV = minV + 10000;
+
+    var svg = svgEl('svg', { viewBox: '0 0 ' + w + ' ' + h, class: 'chart-svg' });
+
+    function yPos(v) {
+      return padT + plotH - ((v - minV) / (maxV - minV)) * plotH;
+    }
+
+    var zeroY = yPos(0);
+    var step = plotW / 12;
+    var barW = Math.max(8, step * 0.28);
+
+    for (var g = 0; g <= 4; g++) {
+      var val = minV + (g / 4) * (maxV - minV);
+      var gy = yPos(val);
+      svg.appendChild(svgEl('line', {
+        x1: padL, y1: gy, x2: w - padR, y2: gy,
+        stroke: 'var(--grid-line)', 'stroke-width': 1
+      }));
+      var txt = svgEl('text', {
+        x: padL - 8, y: gy + 3, 'text-anchor': 'end', class: 'chart-axis-text'
+      });
+      txt.textContent = formatAxisNumber(val);
+      svg.appendChild(txt);
+    }
+
+    var netPts = [];
+    for (var i = 0; i < 12; i++) {
+      var cx = padL + i * step + step / 2;
+
+      var incY = yPos(series.income[i]);
+      svg.appendChild(svgEl('rect', {
+        x: (cx - barW - 2).toFixed(1),
+        y: incY.toFixed(1),
+        width: barW.toFixed(1),
+        height: Math.max(0, zeroY - incY).toFixed(1),
+        rx: 2,
+        fill: 'var(--gold)',
+        opacity: '0.85'
+      }));
+
+      var expY = yPos(series.expense[i]);
+      svg.appendChild(svgEl('rect', {
+        x: (cx + 2).toFixed(1),
+        y: expY.toFixed(1),
+        width: barW.toFixed(1),
+        height: Math.max(0, zeroY - expY).toFixed(1),
+        rx: 2,
+        fill: 'var(--lime)',
+        opacity: '0.88'
+      }));
+
+      netPts.push(cx.toFixed(1) + ',' + yPos(series.balance[i]).toFixed(1));
+
+      var mTxt = svgEl('text', {
+        x: cx, y: h - 6, 'text-anchor': 'middle', class: 'chart-axis-text'
+      });
+      mTxt.textContent = MONTH_SHORT[i];
+      svg.appendChild(mTxt);
+    }
+
+    svg.appendChild(svgEl('polyline', {
+      fill: 'none',
+      stroke: 'var(--blue)',
+      'stroke-width': 2.5,
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      points: netPts.join(' ')
+    }));
+
+    container.appendChild(svg);
+  }
+
+  function renderHorizontalComparisonBars(container, breakdown, fgClass, emptyMsg) {
+    container.textContent = '';
+    if (breakdown.items.length === 0) {
+      container.appendChild(createEl('div', { className: 'empty-state' }, [
+        createEl('p', { className: 'empty-desc', text: emptyMsg })
+      ]));
+      return;
+    }
+
+    var maxMinor = breakdown.items[0].totalMinor || 1;
+    breakdown.items.forEach(function (item) {
+      var fgPct = (item.totalMinor / maxMinor) * 100;
+      // Subtle reference track bar behind the actual value (similar to plan/fact comparison in screenshot)
+      var bgPct = Math.min(100, Math.max(fgPct, fgPct * 1.12));
+
+      var bgBar = createEl('div', { className: 'hbar-bg' });
+      bgBar.style.width = bgPct.toFixed(1) + '%';
+
+      var fgBar = createEl('div', { className: 'hbar-fg ' + fgClass });
+      fgBar.style.width = Math.max(3, fgPct).toFixed(1) + '%';
+
+      var btn = createEl('button', {
+        className: 'hbar-item',
+        attrs: { type: 'button', title: 'Открыть операции категории «' + item.category.name + '»' },
+        dataset: { jumpCategoryId: item.category.id, jumpType: item.category.type }
+      }, [
+        createEl('span', { className: 'hbar-name', text: item.category.icon + ' ' + item.category.name }),
+        createEl('div', { className: 'hbar-track-wrap' }, [
+          createEl('div', { className: 'hbar-layers' }, [bgBar, fgBar]),
+          createEl('span', {
+            className: 'hbar-val',
+            text: formatMoney(item.totalMinor, state.settings.currency)
+          })
+        ])
+      ]);
+      container.appendChild(btn);
+    });
+  }
+
+  // ---------- Slicers & Navigation Render ----------
+
+  function applyTheme() {
+    document.documentElement.setAttribute('data-theme', state.settings.theme);
+    els.themeSelect.value = state.settings.theme;
+  }
+
+  function renderSlicers() {
+    // Years
+    var years = getAvailableYears();
+    els.slicerYears.textContent = '';
+    years.forEach(function (y) {
+      var btn = createEl('button', {
+        className: 'slicer-btn' + (ui.selectedYear === y ? ' is-active' : ''),
+        text: String(y),
+        attrs: { type: 'button' },
+        dataset: { year: String(y) }
+      });
+      els.slicerYears.appendChild(btn);
+    });
+
+    // Quarters (2x2)
+    els.slicerQuarters.textContent = '';
+    for (var q = 1; q <= 4; q++) {
+      els.slicerQuarters.appendChild(createEl('button', {
+        className: 'slicer-btn' + (ui.selectedQuarter === q ? ' is-active' : ''),
+        text: 'Кв-л ' + q,
+        attrs: { type: 'button' },
+        dataset: { quarter: String(q) }
+      }));
+    }
+
+    // Months (2x6)
+    els.slicerMonths.textContent = '';
+    MONTH_SHORT.forEach(function (label, idx) {
+      els.slicerMonths.appendChild(createEl('button', {
+        className: 'slicer-btn' + (ui.selectedMonth === idx ? ' is-active' : ''),
+        text: label,
+        attrs: { type: 'button' },
+        dataset: { month: String(idx) }
+      }));
+    });
+  }
+
+  function renderNavigationAndTopbar() {
+    document.querySelectorAll('[data-nav]').forEach(function (link) {
+      link.classList.toggle('is-active', link.dataset.nav === ui.currentPage);
+    });
+    document.querySelectorAll('[data-page-view]').forEach(function (view) {
+      view.classList.toggle('hidden', view.dataset.pageView !== ui.currentPage);
+    });
+
+    els.pageTitle.textContent = PAGE_TITLES[ui.currentPage] || PAGE_TITLES.home;
+    els.activePeriodLabel.textContent = getSlicerPeriodLabel();
+    els.navTxBadge.textContent = String(state.transactions.length);
+  }
+
+  // ---------- Page 1: Home Render ----------
+
+  function renderHomePage(periodTransactions, categoryMap) {
+    var cur = state.settings.currency;
+    var summary = calculateSummary(periodTransactions);
+
+    els.kpiIncome.textContent = formatMoney(summary.incomeMinor, cur);
+    els.kpiBalance.textContent = (summary.balanceMinor > 0 ? '+' : '') + formatMoney(summary.balanceMinor, cur);
+    els.kpiExpense.textContent = formatMoney(summary.expenseMinor, cur);
+    els.kpiAvgExpense.textContent = formatMoney(summary.avgExpenseMinor, cur);
+
+    var totalFlow = summary.incomeMinor + summary.expenseMinor;
+    var incShare = totalFlow > 0 ? Math.round((summary.incomeMinor / totalFlow) * 100) : 0;
+    var expShare = summary.incomeMinor > 0
+      ? Math.min(100, Math.round((summary.expenseMinor / summary.incomeMinor) * 100))
+      : (summary.expenseMinor > 0 ? 100 : 0);
+    var balShare = summary.savingsRate !== null ? Math.max(0, Math.min(100, Math.round(summary.savingsRate))) : 0;
+
+    els.kpiIncomeBar.style.width = incShare + '%';
+    els.kpiIncomePct.textContent = incShare + '%';
+
+    els.kpiBalanceBar.style.width = balShare + '%';
+    els.kpiBalancePct.textContent = summary.savingsRate === null ? '0%' : Math.round(summary.savingsRate) + '%';
+    renderSavingsGauge(els.gaugeSavings, summary.savingsRate);
+
+    els.kpiExpenseBar.style.width = expShare + '%';
+    els.kpiExpensePct.textContent = expShare + '%';
+
+    var opsShare = state.transactions.length > 0
+      ? Math.round((summary.totalCount / state.transactions.length) * 100)
+      : 0;
+    els.kpiOpsBar.style.width = opsShare + '%';
+    els.kpiOpsCount.textContent = summary.totalCount + ' опер.';
+
+    var targetYear = ui.selectedYear !== null ? ui.selectedYear : new Date().getFullYear();
+    var series = calculateMonthlySeries(targetYear);
+
+    renderSparkline(els.sparkIncome, series.income, 'var(--gold)');
+    renderSparkline(els.sparkExpense, series.expense, 'var(--lime)');
+    renderSparkline(els.sparkNet, series.balance, '#e5e7eb');
+
+    renderOverviewLinesChart(els.chartOverviewLines, series);
+    renderComboBarLineChart(els.chartIncomeCombo, series.income, 'var(--gold)');
+    renderComboBarLineChart(els.chartExpenseCombo, series.expense, 'var(--lime)');
+
+    var incomeBreakdown = calculateCategoryBreakdown(periodTransactions, categoryMap, 'income');
+    renderHorizontalComparisonBars(
+      els.homeIncomeBars,
+      incomeBreakdown,
+      'hbar-fg-blue',
+      'За выбранный период доходов нет'
+    );
+
+    var expenseBreakdown = calculateCategoryBreakdown(periodTransactions, categoryMap, 'expense');
+    renderHorizontalComparisonBars(
+      els.homeExpenseStructure,
+      expenseBreakdown,
+      'hbar-fg-lime',
+      'За выбранный период расходов нет'
     );
   }
 
-  /* ==========================================================================
-     Рендеринг
-     ========================================================================== */
+  // ---------- Page 2: Transactions Render ----------
 
-  function applyTheme() {
-    els.html.setAttribute('data-theme', state.settings.theme);
-  }
+  function renderCategorySelectForForm(selectedCategoryId) {
+    var type = els.typeIncome.checked ? 'income' : 'expense';
+    var filtered = state.categories.filter(function (c) { return c.type === type; });
 
-  function render() {
-    applyTheme();
-    renderPeriodBar();
-
-    const periodTxs = getPeriodTransactions();
-    renderKPIs(periodTxs);
-    renderDonutChart(periodTxs);
-    renderBarChart();
-    renderFilterCategoryOptions();
-    renderHistory(periodTxs);
-  }
-
-  function renderPeriodBar() {
-    els.periodBtns.forEach((btn) => {
-      const active = btn.dataset.period === ui.periodMode;
-      btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-selected', String(active));
+    els.txCategory.textContent = '';
+    filtered.forEach(function (cat) {
+      els.txCategory.appendChild(createEl('option', {
+        text: cat.icon + ' ' + cat.name,
+        attrs: { value: cat.id }
+      }));
     });
 
-    const today = new Date();
-    if (ui.periodMode === 'all') {
-      els.periodNav.hidden = true;
+    if (selectedCategoryId && filtered.some(function (c) { return c.id === selectedCategoryId; })) {
+      els.txCategory.value = selectedCategoryId;
+    } else if (filtered.length > 0) {
+      els.txCategory.value = filtered[0].id;
+    }
+  }
+
+  function renderFilterCategorySelect() {
+    var current = ui.filterCategory;
+    els.filterCategory.textContent = '';
+    els.filterCategory.appendChild(createEl('option', {
+      text: 'Все категории',
+      attrs: { value: 'all' }
+    }));
+
+    var expenses = state.categories.filter(function (c) { return c.type === 'expense'; });
+    var incomes = state.categories.filter(function (c) { return c.type === 'income'; });
+
+    if (expenses.length > 0) {
+      var expGroup = createEl('optgroup', { attrs: { label: 'Расходы' } });
+      expenses.forEach(function (c) {
+        expGroup.appendChild(createEl('option', { text: c.icon + ' ' + c.name, attrs: { value: c.id } }));
+      });
+      els.filterCategory.appendChild(expGroup);
+    }
+
+    if (incomes.length > 0) {
+      var incGroup = createEl('optgroup', { attrs: { label: 'Доходы' } });
+      incomes.forEach(function (c) {
+        incGroup.appendChild(createEl('option', { text: c.icon + ' ' + c.name, attrs: { value: c.id } }));
+      });
+      els.filterCategory.appendChild(incGroup);
+    }
+
+    var stillExists = current === 'all' || state.categories.some(function (c) { return c.id === current; });
+    ui.filterCategory = stillExists ? current : 'all';
+    els.filterCategory.value = ui.filterCategory;
+  }
+
+  function renderTransactionsPage(periodTransactions, categoryMap) {
+    var filtered = filterHistoryTransactions(periodTransactions, categoryMap);
+    var sorted = sortTransactions(filtered, ui.filterSort);
+    var summary = calculateSummary(sorted);
+    var cur = state.settings.currency;
+
+    var hasFilters = ui.filterType !== 'all' ||
+      ui.filterCategory !== 'all' ||
+      ui.filterSearch.trim() !== '' ||
+      ui.filterDateFrom !== '' ||
+      ui.filterDateTo !== '';
+
+    els.btnResetFilters.classList.toggle('hidden', !hasFilters);
+    els.txCountBadge.textContent = String(sorted.length);
+
+    els.txFilteredSummary.textContent = '';
+    els.txFilteredSummary.appendChild(createEl('span', { text: 'Выбрано: ' + sorted.length }));
+    els.txFilteredSummary.appendChild(createEl('span', {
+      className: 'tx-sum-income',
+      text: 'Доходы: +' + formatMoney(summary.incomeMinor, cur)
+    }));
+    els.txFilteredSummary.appendChild(createEl('span', {
+      className: 'tx-sum-expense',
+      text: 'Расходы: −' + formatMoney(summary.expenseMinor, cur)
+    }));
+    els.txFilteredSummary.appendChild(createEl('span', {
+      className: 'tx-sum-net',
+      text: 'Итог: ' + (summary.balanceMinor > 0 ? '+' : '') + formatMoney(summary.balanceMinor, cur)
+    }));
+
+    els.txList.textContent = '';
+    if (sorted.length === 0) {
+      els.txEmpty.classList.remove('hidden');
+      els.txEmptyDesc.textContent = state.transactions.length === 0
+        ? 'Внесите первый доход или расход через форму слева.'
+        : 'Попробуйте изменить фильтры или выбрать другой период в боковой панели.';
       return;
     }
 
-    els.periodNav.hidden = false;
-    if (ui.periodMode === 'month') {
-      els.periodLabel.textContent = `${MONTHS_NOMINATIVE[ui.anchorMonth]} ${ui.anchorYear}`;
-      const isCurrent = ui.anchorYear === today.getFullYear() && ui.anchorMonth === today.getMonth();
-      els.btnPeriodToday.hidden = isCurrent;
-    } else {
-      els.periodLabel.textContent = `${ui.anchorYear} год`;
-      els.btnPeriodToday.hidden = ui.anchorYear === today.getFullYear();
-    }
-  }
+    els.txEmpty.classList.add('hidden');
+    var frag = document.createDocumentFragment();
 
-  function renderKPIs(periodTxs) {
-    const totals = computeTotals(periodTxs);
-    const allTotals = computeTotals(state.transactions);
+    sorted.forEach(function (tx) {
+      var cat = getCategoryOrFallback(categoryMap, tx.categoryId, tx.type);
+      var isEditing = ui.editingTxId === tx.id;
 
-    els.kpiBalanceValue.textContent = formatMoney(totals.balanceCents, { signed: true });
-    els.kpiBalanceValue.classList.toggle('text-income', totals.balanceCents > 0);
-    els.kpiBalanceValue.classList.toggle('text-expense', totals.balanceCents < 0);
+      var iconBadge = createEl('div', {
+        className: 'tx-icon-badge',
+        text: cat.icon,
+        attrs: { 'aria-hidden': 'true' }
+      });
+      iconBadge.style.borderColor = cat.color;
 
-    if (ui.periodMode === 'all') {
-      els.kpiBalanceMeta.textContent = `Всего операций: ${state.transactions.length}`;
-    } else {
-      els.kpiBalanceMeta.textContent = `Общий остаток: ${formatMoney(allTotals.balanceCents, { signed: true })}`;
-    }
+      var topLine = createEl('div', { className: 'tx-top-line' }, [
+        createEl('span', { className: 'tx-category', text: cat.name }),
+        createEl('span', { className: 'tx-date', text: formatDateDisplay(tx.date) })
+      ]);
 
-    if (totals.incomeCents > 0) {
-      const rate = Math.round((totals.balanceCents / totals.incomeCents) * 100);
-      els.kpiBalanceBadge.textContent = `${rate >= 0 ? '+' : '−'}${Math.abs(rate)}%`;
-      els.kpiBalanceBadge.className = `kpi-badge ${rate >= 0 ? 'is-positive' : 'is-negative'}`;
-      els.kpiSavingsValue.textContent = `${rate}%`;
-      els.kpiSavingsValue.classList.toggle('text-income', rate > 0);
-      els.kpiSavingsValue.classList.toggle('text-expense', rate < 0);
-    } else {
-      els.kpiBalanceBadge.textContent = totals.expenseCents > 0 ? 'Расходы' : '0%';
-      els.kpiBalanceBadge.className = `kpi-badge ${totals.expenseCents > 0 ? 'is-negative' : ''}`;
-      els.kpiSavingsValue.textContent = '—';
-      els.kpiSavingsValue.classList.remove('text-income', 'text-expense');
-    }
+      var mainChildren = [topLine];
+      if (tx.note) {
+        mainChildren.push(createEl('p', { className: 'tx-note', text: tx.note }));
+      }
 
-    els.kpiIncomeValue.textContent = formatMoney(totals.incomeCents);
-    els.kpiIncomeMeta.textContent = `${totals.incomeCount} ${pluralize(totals.incomeCount, 'операция', 'операции', 'операций')}`;
+      var sign = tx.type === 'income' ? '+' : '−';
+      var amountEl = createEl('div', {
+        className: 'tx-amount ' + (tx.type === 'income' ? 'is-income' : 'is-expense'),
+        text: sign + formatMoney(tx.amountMinor, cur)
+      });
 
-    els.kpiExpenseValue.textContent = formatMoney(totals.expenseCents);
-    els.kpiExpenseMeta.textContent = `${totals.expenseCount} ${pluralize(totals.expenseCount, 'операция', 'операции', 'операций')}`;
+      var actionsEl = createEl('div', { className: 'tx-actions' }, [
+        createEl('button', {
+          className: 'btn-icon',
+          text: '↻',
+          attrs: { type: 'button', title: 'Повторить сегодня', 'aria-label': 'Повторить операцию' },
+          dataset: { action: 'repeat', id: tx.id }
+        }),
+        createEl('button', {
+          className: 'btn-icon',
+          text: '✎',
+          attrs: { type: 'button', title: 'Редактировать', 'aria-label': 'Редактировать операцию' },
+          dataset: { action: 'edit', id: tx.id }
+        }),
+        createEl('button', {
+          className: 'btn-icon btn-icon-danger',
+          text: '🗑',
+          attrs: { type: 'button', title: 'Удалить', 'aria-label': 'Удалить операцию' },
+          dataset: { action: 'delete', id: tx.id }
+        })
+      ]);
 
-    const days = getPeriodDaysCount(periodTxs);
-    const avgDaily = Math.round(totals.expenseCents / days);
-    els.kpiSavingsMeta.textContent = `Сред. расход: ${formatMoney(avgDaily)} / день`;
-  }
-
-  function renderDonutChart(periodTxs) {
-    els.chartTypeBtns.forEach((btn) => {
-      const active = btn.dataset.chartType === ui.chartType;
-      btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-selected', String(active));
+      frag.appendChild(createEl('li', {
+        className: 'tx-item' + (isEditing ? ' is-editing' : '')
+      }, [iconBadge, createEl('div', { className: 'tx-main' }, mainChildren), amountEl, actionsEl]));
     });
 
-    const filtered = periodTxs.filter((t) => t.type === ui.chartType);
-    const total = filtered.reduce((acc, t) => acc + t.amountCents, 0);
+    els.txList.appendChild(frag);
+  }
 
-    if (filtered.length === 0 || total === 0) {
-      const label = ui.chartType === 'expense' ? 'расходов' : 'доходов';
-      els.donutContainer.innerHTML = `
-        <div class="chart-empty">
-          <div class="chart-empty-icon">🍩</div>
-          <span>Нет ${label} за выбранный период</span>
-        </div>
-      `;
-      return;
-    }
+  // ---------- Page 3: Analytics Render ----------
 
-    const byCat = new Map();
-    for (const t of filtered) {
-      byCat.set(t.categoryId, (byCat.get(t.categoryId) || 0) + t.amountCents);
-    }
+  function renderDonut(breakdown) {
+    els.donutContainer.textContent = '';
 
-    const items = Array.from(byCat.entries())
-      .map(([catId, cents]) => {
-        const cat = getCategoryById(catId) || {
-          id: catId,
-          name: 'Другое',
-          icon: '📦',
-          color: '#64748b',
-        };
-        return {
-          cat,
-          cents,
-          pct: (cents / total) * 100,
-        };
+    var svg = svgEl('svg', {
+      viewBox: '0 0 200 200',
+      class: 'donut-svg',
+      role: 'img',
+      'aria-label': 'Кольцевая диаграмма по категориям'
+    });
+
+    var radius = 70;
+    var strokeWidth = 28;
+    var circumference = 2 * Math.PI * radius;
+
+    svg.appendChild(svgEl('circle', {
+      cx: 100, cy: 100, r: radius,
+      fill: 'none',
+      stroke: 'var(--bar-track)',
+      'stroke-width': strokeWidth
+    }));
+
+    var offset = 0;
+    var activeFilter = ui.filterCategory;
+
+    breakdown.items.forEach(function (item) {
+      var dashLen = (item.percent / 100) * circumference;
+      var segClass = 'donut-segment';
+      if (activeFilter !== 'all' && activeFilter !== item.category.id) {
+        segClass += ' is-dimmed';
+      }
+
+      var seg = svgEl('circle', {
+        cx: 100, cy: 100, r: radius,
+        fill: 'none',
+        stroke: item.category.color,
+        'stroke-width': strokeWidth,
+        'stroke-dasharray': dashLen.toFixed(3) + ' ' + circumference.toFixed(3),
+        'stroke-dashoffset': (-offset).toFixed(3),
+        transform: 'rotate(-90 100 100)',
+        class: segClass
+      });
+      seg.dataset.categoryId = item.category.id;
+
+      var title = svgEl('title');
+      title.textContent = item.category.name + ': ' +
+        formatMoney(item.totalMinor, state.settings.currency) +
+        ' (' + item.percent.toFixed(1) + '%)';
+      seg.appendChild(title);
+
+      svg.appendChild(seg);
+      offset += dashLen;
+    });
+
+    els.donutContainer.appendChild(svg);
+    els.donutContainer.appendChild(createEl('div', { className: 'donut-center' }, [
+      createEl('span', {
+        className: 'donut-center-label',
+        text: ui.analyticsType === 'expense' ? 'Расходы' : 'Доходы'
+      }),
+      createEl('strong', {
+        className: 'donut-center-value',
+        text: formatMoney(breakdown.totalMinor, state.settings.currency)
       })
-      .sort((a, b) => b.cents - a.cents);
-
-    const radius = 72;
-    const stroke = 26;
-    const circumference = 2 * Math.PI * radius;
-    const activeCatFilter = ui.filters.categoryId;
-
-    let offset = 0;
-    const segmentsHtml = items.map((item) => {
-      const dash = (item.cents / total) * circumference;
-      const gap = items.length > 1 ? Math.min(2, dash * 0.15) : 0;
-      const visibleDash = Math.max(0.5, dash - gap);
-      const isActive = activeCatFilter === item.cat.id;
-      const isDimmed = activeCatFilter !== 'all' && !isActive;
-
-      const segment = `
-        <circle
-          class="donut-segment ${isDimmed ? 'is-dimmed' : ''}"
-          cx="98" cy="98" r="${radius}"
-          fill="none"
-          stroke="${escapeHtml(item.cat.color)}"
-          stroke-width="${isActive ? stroke + 4 : stroke}"
-          stroke-dasharray="${visibleDash.toFixed(2)} ${(circumference - visibleDash).toFixed(2)}"
-          stroke-dashoffset="${(-offset).toFixed(2)}"
-          transform="rotate(-90 98 98)"
-          data-cat-id="${escapeHtml(item.cat.id)}"
-          data-tip-title="${escapeHtml(item.cat.icon + ' ' + item.cat.name)}"
-          data-tip-value="${escapeHtml(formatMoney(item.cents))}"
-          data-tip-pct="${item.pct.toFixed(1)}%"
-        />
-      `;
-      offset += dash;
-      return segment;
-    }).join('');
-
-    const legendHtml = items.map((item) => {
-      const isActive = activeCatFilter === item.cat.id;
-      return `
-        <button type="button" class="legend-item ${isActive ? 'is-active' : ''}" data-legend-cat="${escapeHtml(item.cat.id)}">
-          <div class="legend-row">
-            <span class="legend-name-wrap">
-              <span class="legend-color" style="background:${escapeHtml(item.cat.color)}"></span>
-              <span class="legend-name">${escapeHtml(item.cat.icon)} ${escapeHtml(item.cat.name)}</span>
-            </span>
-            <span class="legend-values">
-              <span class="legend-amount">${escapeHtml(formatMoney(item.cents))}</span>
-              <span class="legend-pct">${item.pct >= 1 ? Math.round(item.pct) : '<1'}%</span>
-            </span>
-          </div>
-          <div class="legend-bar-track">
-            <div class="legend-bar-fill" style="width:${Math.max(2, item.pct).toFixed(1)}%; background:${escapeHtml(item.cat.color)}"></div>
-          </div>
-        </button>
-      `;
-    }).join('');
-
-    const centerLabel = ui.chartType === 'expense' ? 'Расходы' : 'Доходы';
-    els.donutContainer.innerHTML = `
-      <div class="donut-svg-wrap">
-        <svg class="donut-svg" viewBox="0 0 196 196" role="img" aria-label="Структура по категориям">
-          <circle cx="98" cy="98" r="${radius}" fill="none" stroke="var(--surface-hover)" stroke-width="${stroke}" />
-          ${segmentsHtml}
-        </svg>
-        <div class="donut-center">
-          <span class="donut-center-label">${centerLabel}</span>
-          <span class="donut-center-value">${escapeHtml(formatMoney(total))}</span>
-        </div>
-      </div>
-      <div class="donut-legend">${legendHtml}</div>
-    `;
-
-    els.donutContainer.querySelectorAll('[data-legend-cat]').forEach((btn) => {
-      btn.addEventListener('click', () => toggleCategoryFilter(btn.dataset.legendCat, ui.chartType));
-    });
-
-    els.donutContainer.querySelectorAll('.donut-segment').forEach((circle) => {
-      circle.addEventListener('click', () => toggleCategoryFilter(circle.dataset.catId, ui.chartType));
-      circle.addEventListener('mouseenter', (e) => {
-        showTooltip(
-          e.clientX,
-          e.clientY,
-          circle.dataset.tipTitle,
-          [
-            { label: 'Сумма', value: circle.dataset.tipValue },
-            { label: 'Доля', value: circle.dataset.tipPct },
-          ]
-        );
-      });
-      circle.addEventListener('mousemove', (e) => moveTooltip(e.clientX, e.clientY));
-      circle.addEventListener('mouseleave', hideTooltip);
-    });
+    ]));
   }
 
-  function toggleCategoryFilter(catId, type) {
-    if (ui.filters.categoryId === catId) {
-      ui.filters.categoryId = 'all';
+  function renderAnalyticsPage(periodTransactions, categoryMap) {
+    var cur = state.settings.currency;
+    els.analyticsBtnExpense.classList.toggle('is-active', ui.analyticsType === 'expense');
+    els.analyticsBtnIncome.classList.toggle('is-active', ui.analyticsType === 'income');
+
+    var breakdown = calculateCategoryBreakdown(periodTransactions, categoryMap, ui.analyticsType);
+
+    // Top metric pills
+    var filteredTypeTx = periodTransactions.filter(function (t) { return t.type === ui.analyticsType; });
+    var maxTx = filteredTypeTx.reduce(function (best, t) {
+      return !best || t.amountMinor > best.amountMinor ? t : best;
+    }, null);
+
+    els.analyticsMetricsPills.textContent = '';
+    els.analyticsMetricsPills.appendChild(createEl('div', { className: 'metric-pill' }, [
+      createEl('span', { text: 'Операций: ' }),
+      createEl('strong', { text: String(filteredTypeTx.length) })
+    ]));
+    if (breakdown.items.length > 0) {
+      els.analyticsMetricsPills.appendChild(createEl('div', { className: 'metric-pill' }, [
+        createEl('span', { text: 'Топ категория: ' }),
+        createEl('strong', { text: breakdown.items[0].category.name + ' (' + breakdown.items[0].percent.toFixed(1) + '%)' })
+      ]));
+    }
+    if (maxTx) {
+      els.analyticsMetricsPills.appendChild(createEl('div', { className: 'metric-pill' }, [
+        createEl('span', { text: 'Макс. операция: ' }),
+        createEl('strong', { text: formatMoney(maxTx.amountMinor, cur) })
+      ]));
+    }
+
+    if (breakdown.items.length === 0) {
+      els.donutContainer.classList.add('hidden');
+      els.analyticsDonutEmpty.classList.remove('hidden');
+      els.categoryBreakdown.classList.add('hidden');
+      els.analyticsListEmpty.classList.remove('hidden');
     } else {
-      ui.filters.type = type;
-      ui.filters.categoryId = catId;
-    }
-    render();
-  }
+      els.donutContainer.classList.remove('hidden');
+      els.analyticsDonutEmpty.classList.add('hidden');
+      els.categoryBreakdown.classList.remove('hidden');
+      els.analyticsListEmpty.classList.add('hidden');
 
-  function getBarSeriesData() {
-    const monthly = new Map();
-    for (const t of state.transactions) {
-      const mk = getMonthKey(t.date);
-      if (!monthly.has(mk)) monthly.set(mk, { income: 0, expense: 0 });
-      const entry = monthly.get(mk);
-      if (t.type === 'income') entry.income += t.amountCents;
-      else entry.expense += t.amountCents;
-    }
+      renderDonut(breakdown);
 
-    if (ui.periodMode === 'month') {
-      els.barSubtitle.textContent = 'Последние 6 месяцев';
-      const buckets = [];
-      for (let i = -5; i <= 0; i++) {
-        const { year, month } = addMonths(ui.anchorYear, ui.anchorMonth, i);
-        const key = formatMonthKey(year, month);
-        const entry = monthly.get(key) || { income: 0, expense: 0 };
-        buckets.push({
-          label: MONTHS_SHORT[month],
-          fullLabel: `${MONTHS_NOMINATIVE[month]} ${year}`,
-          income: entry.income,
-          expense: entry.expense,
-        });
-      }
-      return buckets;
-    }
+      els.categoryBreakdown.textContent = '';
+      breakdown.items.forEach(function (item) {
+        var dot = createEl('span', { className: 'cat-dot' });
+        dot.style.backgroundColor = item.category.color;
 
-    if (ui.periodMode === 'year') {
-      els.barSubtitle.textContent = `${ui.anchorYear} год по месяцам`;
-      const buckets = [];
-      for (let m = 0; m < 12; m++) {
-        const key = formatMonthKey(ui.anchorYear, m);
-        const entry = monthly.get(key) || { income: 0, expense: 0 };
-        buckets.push({
-          label: MONTHS_SHORT[m],
-          fullLabel: `${MONTHS_NOMINATIVE[m]} ${ui.anchorYear}`,
-          income: entry.income,
-          expense: entry.expense,
-        });
-      }
-      return buckets;
-    }
+        var barFill = createEl('div', { className: 'breakdown-bar-fill' });
+        barFill.style.width = Math.max(2, item.percent).toFixed(1) + '%';
+        barFill.style.backgroundColor = item.category.color;
 
-    // Режим «Всё время»
-    const keys = Array.from(monthly.keys()).sort();
-    const sliced = keys.slice(-12);
-    els.barSubtitle.textContent = keys.length > 12 ? 'Последние 12 мес. с операциями' : 'Все месяцы с операциями';
-    return sliced.map((key) => {
-      const [y, m] = key.split('-').map(Number);
-      const entry = monthly.get(key);
-      return {
-        label: sliced.length > 8 ? MONTHS_SHORT[m - 1] : `${MONTHS_SHORT[m - 1]} ${String(y).slice(2)}`,
-        fullLabel: `${MONTHS_NOMINATIVE[m - 1]} ${y}`,
-        income: entry.income,
-        expense: entry.expense,
-      };
-    });
-  }
-
-  function renderBarChart() {
-    const buckets = getBarSeriesData();
-    const hasValues = buckets.some((b) => b.income > 0 || b.expense > 0);
-
-    if (buckets.length === 0 || !hasValues) {
-      els.barContainer.innerHTML = `
-        <div class="chart-empty">
-          <div class="chart-empty-icon">📊</div>
-          <span>Недостаточно данных для графика динамики</span>
-        </div>
-      `;
-      return;
-    }
-
-    const width = 620;
-    const height = 230;
-    const padLeft = 58;
-    const padRight = 14;
-    const padTop = 14;
-    const padBottom = 30;
-    const plotW = width - padLeft - padRight;
-    const plotH = height - padTop - padBottom;
-
-    const maxCents = Math.max(...buckets.map((b) => Math.max(b.income, b.expense)), 100);
-    const maxUnits = niceMax(maxCents / 100);
-    const maxScaleCents = maxUnits * 100;
-
-    const ticks = [0, 0.25, 0.5, 0.75, 1];
-    const gridHtml = ticks.map((t) => {
-      const y = padTop + plotH - t * plotH;
-      const val = maxUnits * t;
-      return `
-        <line x1="${padLeft}" y1="${y.toFixed(1)}" x2="${width - padRight}" y2="${y.toFixed(1)}" stroke="var(--grid-line)" stroke-dasharray="${t === 0 ? '0' : '3 3'}" />
-        <text class="bar-grid-label" x="${padLeft - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end">${escapeHtml(formatCompactNumber(val))}</text>
-      `;
-    }).join('');
-
-    const slotW = plotW / buckets.length;
-    const barGap = 4;
-    const barW = Math.min(24, Math.max(7, (slotW * 0.66 - barGap) / 2));
-
-    const barsHtml = buckets.map((b, idx) => {
-      const cx = padLeft + slotW * idx + slotW / 2;
-      const incH = b.income > 0 ? Math.max(2, (b.income / maxScaleCents) * plotH) : 0;
-      const expH = b.expense > 0 ? Math.max(2, (b.expense / maxScaleCents) * plotH) : 0;
-      const incY = padTop + plotH - incH;
-      const expY = padTop + plotH - expH;
-      const net = b.income - b.expense;
-
-      return `
-        <g class="bar-group" tabindex="0"
-           data-tip-title="${escapeHtml(b.fullLabel)}"
-           data-tip-inc="${escapeHtml(formatMoney(b.income))}"
-           data-tip-exp="${escapeHtml(formatMoney(b.expense))}"
-           data-tip-net="${escapeHtml(formatMoney(net, { signed: true }))}">
-          <rect class="bar-group-hit" x="${(padLeft + slotW * idx + 2).toFixed(1)}" y="${padTop}" width="${Math.max(4, slotW - 4).toFixed(1)}" height="${plotH}" rx="6" />
-          ${incH > 0 ? `<rect x="${(cx - barW - barGap / 2).toFixed(1)}" y="${incY.toFixed(1)}" width="${barW.toFixed(1)}" height="${incH.toFixed(1)}" rx="3" fill="var(--income)" />` : ''}
-          ${expH > 0 ? `<rect x="${(cx + barGap / 2).toFixed(1)}" y="${expY.toFixed(1)}" width="${barW.toFixed(1)}" height="${expH.toFixed(1)}" rx="3" fill="var(--expense)" />` : ''}
-          <text class="bar-axis-label" x="${cx.toFixed(1)}" y="${height - 8}" text-anchor="middle">${escapeHtml(b.label)}</text>
-        </g>
-      `;
-    }).join('');
-
-    els.barContainer.innerHTML = `
-      <svg class="bar-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Динамика доходов и расходов">
-        ${gridHtml}
-        ${barsHtml}
-      </svg>
-    `;
-
-    els.barContainer.querySelectorAll('.bar-group').forEach((g) => {
-      const show = (x, y) => {
-        showTooltip(x, y, g.dataset.tipTitle, [
-          { label: 'Доходы', value: g.dataset.tipInc, cls: 'text-income' },
-          { label: 'Расходы', value: g.dataset.tipExp, cls: 'text-expense' },
-          { label: 'Баланс', value: g.dataset.tipNet },
+        var btn = createEl('button', {
+          className: 'breakdown-item' + (ui.filterCategory === item.category.id ? ' is-selected' : ''),
+          attrs: { type: 'button', title: 'Перейти к операциям категории' },
+          dataset: { categoryId: item.category.id }
+        }, [
+          createEl('div', { className: 'breakdown-top' }, [
+            createEl('span', { className: 'breakdown-name' }, [
+              dot,
+              createEl('span', { text: item.category.icon + ' ' + item.category.name + ' (' + item.count + ')' })
+            ]),
+            createEl('span', { className: 'breakdown-values' }, [
+              createEl('span', { className: 'breakdown-amount', text: formatMoney(item.totalMinor, cur) }),
+              createEl('span', { className: 'breakdown-percent', text: item.percent.toFixed(1) + '%' })
+            ])
+          ]),
+          createEl('div', { className: 'breakdown-bar' }, [barFill])
         ]);
-      };
-      g.addEventListener('mouseenter', (e) => show(e.clientX, e.clientY));
-      g.addEventListener('mousemove', (e) => moveTooltip(e.clientX, e.clientY));
-      g.addEventListener('mouseleave', hideTooltip);
-      g.addEventListener('focus', () => {
-        const rect = g.getBoundingClientRect();
-        show(rect.left + rect.width / 2, rect.top);
+
+        els.categoryBreakdown.appendChild(createEl('li', null, [btn]));
       });
-      g.addEventListener('blur', hideTooltip);
-    });
-  }
-
-  function showTooltip(clientX, clientY, title, rows) {
-    const rowsHtml = rows.map((r) => `
-      <div class="tooltip-row">
-        <span class="text-muted">${escapeHtml(r.label)}</span>
-        <strong class="${r.cls || ''}">${escapeHtml(r.value)}</strong>
-      </div>
-    `).join('');
-
-    els.tooltip.innerHTML = `
-      <div class="tooltip-title">${escapeHtml(title)}</div>
-      ${rowsHtml}
-    `;
-    els.tooltip.hidden = false;
-    moveTooltip(clientX, clientY);
-  }
-
-  function moveTooltip(clientX, clientY) {
-    if (els.tooltip.hidden) return;
-    const rect = els.tooltip.getBoundingClientRect();
-    let left = clientX + 14;
-    let top = clientY - rect.height - 12;
-    if (left + rect.width > window.innerWidth - 10) {
-      left = clientX - rect.width - 14;
-    }
-    if (top < 10) {
-      top = clientY + 16;
-    }
-    els.tooltip.style.left = `${Math.max(8, left)}px`;
-    els.tooltip.style.top = `${Math.max(8, top)}px`;
-  }
-
-  function hideTooltip() {
-    els.tooltip.hidden = true;
-  }
-
-  function renderFilterCategoryOptions() {
-    const typeFilter = ui.filters.type;
-    const available = state.categories.filter((c) => typeFilter === 'all' || c.type === typeFilter);
-    if (ui.filters.categoryId !== 'all' && !available.some((c) => c.id === ui.filters.categoryId)) {
-      ui.filters.categoryId = 'all';
     }
 
-    const opts = [`<option value="all">Все категории</option>`];
-    for (const c of available) {
-      const suffix = typeFilter === 'all' ? (c.type === 'income' ? ' (доход)' : ' (расход)') : '';
-      opts.push(
-        `<option value="${escapeHtml(c.id)}" ${ui.filters.categoryId === c.id ? 'selected' : ''}>${escapeHtml(c.icon)} ${escapeHtml(c.name)}${suffix}</option>`
-      );
-    }
-    els.filterCategory.innerHTML = opts.join('');
-    els.filterCategory.value = ui.filters.categoryId;
-
-    els.filterTypeBtns.forEach((btn) => {
-      const active = btn.dataset.filterType === ui.filters.type;
-      btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-selected', String(active));
-    });
-
-    els.filterSort.value = ui.filters.sort;
-    els.btnResetFilters.hidden = !hasActiveFilters();
+    var targetYear = ui.selectedYear !== null ? ui.selectedYear : new Date().getFullYear();
+    els.analyticsYearSub.textContent = 'Помесячное сравнение за ' + targetYear + ' год';
+    renderMonthlyComparisonChart(els.analyticsMonthlyComparison, calculateMonthlySeries(targetYear));
   }
 
-  function renderHistory(periodTxs) {
-    const list = getFilteredTransactions(periodTxs);
-    const totals = computeTotals(list);
+  // ---------- Main Render ----------
 
-    if (list.length === 0) {
-      els.historySummary.textContent = '0 операций';
+  function renderApp() {
+    applyTheme();
+    els.currencySelect.value = state.settings.currency;
+
+    renderNavigationAndTopbar();
+    renderSlicers();
+
+    var categoryMap = buildCategoryMap(state.categories);
+    var periodTransactions = filterBySlicers(state.transactions);
+
+    if (ui.currentPage === 'home') {
+      renderHomePage(periodTransactions, categoryMap);
+    } else if (ui.currentPage === 'transactions') {
+      renderTransactionsPage(periodTransactions, categoryMap);
+    } else if (ui.currentPage === 'analytics') {
+      renderAnalyticsPage(periodTransactions, categoryMap);
+    }
+  }
+
+  // ---------- Form & CRUD ----------
+
+  function showFormError(msg) {
+    if (!msg) {
+      els.txFormError.classList.add('hidden');
+      els.txFormError.textContent = '';
     } else {
-      const word = pluralize(list.length, 'операция', 'операции', 'операций');
-      els.historySummary.textContent = `${list.length} ${word} · итог ${formatMoney(totals.balanceCents, { signed: true })}`;
+      els.txFormError.textContent = msg;
+      els.txFormError.classList.remove('hidden');
     }
+  }
 
-    if (state.transactions.length === 0) {
-      els.txList.innerHTML = `
-        <div class="empty-state">
-          <div class="empty-state-icon">👛</div>
-          <h3 class="empty-state-title">Пока нет ни одной операции</h3>
-          <p class="empty-state-desc">Добавьте первый доход или расход вручную — или загрузите демо-данные, чтобы сразу посмотреть, как работают графики.</p>
-          <div class="empty-state-actions">
-            <button type="button" class="btn btn-primary" id="empty-add-tx">+ Добавить операцию</button>
-            <button type="button" class="btn btn-secondary" id="empty-load-demo">Загрузить демо-данные</button>
-          </div>
-        </div>
-      `;
-      document.getElementById('empty-add-tx').addEventListener('click', () => openTxModal(null));
-      document.getElementById('empty-load-demo').addEventListener('click', loadDemoData);
-      return;
-    }
+  function resetTxForm(keepType) {
+    ui.editingTxId = null;
+    els.formTitle.textContent = 'Новая операция';
+    els.btnCancelEdit.classList.add('hidden');
+    els.txSubmitBtn.textContent = 'Добавить операцию';
 
-    if (list.length === 0) {
-      els.txList.innerHTML = `
-        <div class="empty-state">
-          <div class="empty-state-icon">🔎</div>
-          <h3 class="empty-state-title">Ничего не найдено</h3>
-          <p class="empty-state-desc">За выбранный период или по заданным фильтрам операций нет.</p>
-          <div class="empty-state-actions">
-            ${hasActiveFilters() ? '<button type="button" class="btn btn-secondary" id="empty-reset-filters">Сбросить фильтры</button>' : ''}
-            <button type="button" class="btn btn-primary" id="empty-add-tx-2">+ Добавить операцию</button>
-          </div>
-        </div>
-      `;
-      const resetBtn = document.getElementById('empty-reset-filters');
-      if (resetBtn) resetBtn.addEventListener('click', resetFilters);
-      document.getElementById('empty-add-tx-2').addEventListener('click', () => openTxModal(null));
-      return;
-    }
+    if (!keepType) els.typeExpense.checked = true;
+    renderCategorySelectForForm();
+    els.txAmount.value = '';
+    els.txDate.value = getTodayISO();
+    els.txNote.value = '';
+    showFormError('');
+  }
 
-    const groupByDate = ui.filters.sort === 'date_desc' || ui.filters.sort === 'date_asc';
-    if (!groupByDate) {
-      els.txList.innerHTML = list.map((t) => renderTxRow(t, true)).join('');
-    } else {
-      const groups = new Map();
-      for (const t of list) {
-        if (!groups.has(t.date)) groups.set(t.date, []);
-        groups.get(t.date).push(t);
+  function startEditTransaction(txId) {
+    var tx = state.transactions.find(function (t) { return t.id === txId; });
+    if (!tx) return;
+
+    ui.editingTxId = tx.id;
+    els.formTitle.textContent = 'Редактирование операции';
+    els.btnCancelEdit.classList.remove('hidden');
+    els.txSubmitBtn.textContent = 'Сохранить изменения';
+
+    if (tx.type === 'income') els.typeIncome.checked = true;
+    else els.typeExpense.checked = true;
+
+    renderCategorySelectForForm(tx.categoryId);
+    els.txAmount.value = formatMinorPlain(tx.amountMinor);
+    els.txDate.value = tx.date;
+    els.txNote.value = tx.note;
+    showFormError('');
+
+    renderApp();
+    els.txAmount.focus();
+  }
+
+  function repeatTransaction(txId) {
+    var tx = state.transactions.find(function (t) { return t.id === txId; });
+    if (!tx) return;
+
+    ui.editingTxId = null;
+    els.formTitle.textContent = 'Новая операция';
+    els.btnCancelEdit.classList.add('hidden');
+    els.txSubmitBtn.textContent = 'Добавить операцию';
+
+    if (tx.type === 'income') els.typeIncome.checked = true;
+    else els.typeExpense.checked = true;
+
+    renderCategorySelectForForm(tx.categoryId);
+    els.txAmount.value = formatMinorPlain(tx.amountMinor);
+    els.txDate.value = getTodayISO();
+    els.txNote.value = tx.note;
+    showFormError('');
+
+    renderApp();
+    els.txAmount.focus();
+    showToast('Поля заполнены по шаблону — проверьте и нажмите «Добавить»');
+  }
+
+  function deleteTransactionWithUndo(txId) {
+    var idx = state.transactions.findIndex(function (t) { return t.id === txId; });
+    if (idx === -1) return;
+
+    var removed = state.transactions[idx];
+    state.transactions.splice(idx, 1);
+    if (ui.editingTxId === txId) resetTxForm(true);
+
+    saveState();
+    renderApp();
+
+    showToast('Операция удалена', {
+      undoLabel: 'Отменить',
+      onUndo: function () {
+        if (state.transactions.some(function (t) { return t.id === removed.id; })) return;
+        state.transactions.splice(Math.min(idx, state.transactions.length), 0, removed);
+        saveState();
+        renderApp();
       }
-
-      const htmlParts = [];
-      for (const [date, txs] of groups.entries()) {
-        const dayTotal = txs.reduce((sum, t) => sum + (t.type === 'income' ? t.amountCents : -t.amountCents), 0);
-        htmlParts.push(`
-          <div class="tx-group">
-            <div class="tx-group-header">
-              <span>${escapeHtml(formatDateHeading(date))}</span>
-              <span class="tx-group-total ${dayTotal > 0 ? 'text-income' : (dayTotal < 0 ? 'text-expense' : '')}">
-                ${escapeHtml(formatMoney(dayTotal, { signed: true }))}
-              </span>
-            </div>
-            ${txs.map((t) => renderTxRow(t, false)).join('')}
-          </div>
-        `);
-      }
-      els.txList.innerHTML = htmlParts.join('');
-    }
-
-    els.txList.querySelectorAll('[data-edit-tx]').forEach((btn) => {
-      btn.addEventListener('click', () => openTxModal(btn.dataset.editTx));
-    });
-    els.txList.querySelectorAll('[data-delete-tx]').forEach((btn) => {
-      btn.addEventListener('click', () => deleteTransaction(btn.dataset.deleteTx));
     });
   }
 
-  function renderTxRow(tx, showDate) {
-    const cat = getCategoryById(tx.categoryId) || {
-      name: 'Другое',
-      icon: '📦',
-      color: '#64748b',
-    };
-    const isIncome = tx.type === 'income';
-    const signedCents = isIncome ? tx.amountCents : -tx.amountCents;
-    const metaParts = [];
-    if (showDate) metaParts.push(formatShortDate(tx.date));
-    if (tx.note) metaParts.push(tx.note);
-    const metaText = metaParts.join(' · ');
+  function handleTxSubmit(e) {
+    e.preventDefault();
+    showFormError('');
 
-    return `
-      <div class="tx-row">
-        <div class="tx-avatar" style="background:${hexToRgba(cat.color, 0.14)}" aria-hidden="true">${escapeHtml(cat.icon)}</div>
-        <div class="tx-info">
-          <div class="tx-cat-name">${escapeHtml(cat.name)}</div>
-          ${metaText ? `<div class="tx-note" title="${escapeHtml(metaText)}">${escapeHtml(metaText)}</div>` : ''}
-        </div>
-        <div class="tx-amount ${isIncome ? 'text-income' : 'text-expense'}">${escapeHtml(formatMoney(signedCents, { signed: true }))}</div>
-        <div class="tx-actions">
-          <button type="button" class="tx-action-btn" data-edit-tx="${escapeHtml(tx.id)}" aria-label="Редактировать операцию" title="Редактировать">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M12 20h9"/>
-              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/>
-            </svg>
-          </button>
-          <button type="button" class="tx-action-btn is-delete" data-delete-tx="${escapeHtml(tx.id)}" aria-label="Удалить операцию" title="Удалить">
-            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M3 6h18"/>
-              <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
-              <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
-            </svg>
-          </button>
-        </div>
-      </div>
-    `;
-  }
-
-  /* ==========================================================================
-     Модалка операции (добавление / редактирование)
-     ========================================================================== */
-
-  function openDialog(dialog) {
-    if (!dialog.open) dialog.showModal();
-  }
-
-  function closeDialog(dialog) {
-    if (dialog.open) dialog.close();
-  }
-
-  function openTxModal(txId) {
-    ui.editingTxId = txId || null;
-    els.txFormError.hidden = true;
-    els.txCurrencySymbol.textContent = (CURRENCIES[state.settings.currency] || CURRENCIES.RUB).symbol;
-
-    if (txId) {
-      const tx = state.transactions.find((t) => t.id === txId);
-      if (!tx) return;
-      ui.txFormType = tx.type;
-      els.txModalTitle.textContent = 'Редактировать операцию';
-      els.btnTxSaveMore.hidden = true;
-      els.btnTxSubmit.textContent = 'Сохранить изменения';
-      els.txAmount.value = (tx.amountCents / 100).toFixed(tx.amountCents % 100 === 0 ? 0 : 2).replace('.', ',');
-      els.txDate.value = tx.date;
-      els.txNote.value = tx.note || '';
-      syncTxFormTypeUI(tx.categoryId);
-    } else {
-      ui.txFormType = ui.filters.type === 'income' ? 'income' : 'expense';
-      els.txModalTitle.textContent = 'Новая операция';
-      els.btnTxSaveMore.hidden = false;
-      els.btnTxSubmit.textContent = 'Сохранить';
-      els.txAmount.value = '';
-      els.txDate.value = getTodayISO();
-      els.txNote.value = '';
-      syncTxFormTypeUI();
-    }
-
-    openDialog(els.txModal);
-    setTimeout(() => els.txAmount.focus(), 30);
-  }
-
-  function syncTxFormTypeUI(selectedCatId) {
-    els.txTypeBtns.forEach((btn) => {
-      const isType = btn.dataset.txType;
-      const active = isType === ui.txFormType;
-      btn.classList.toggle('is-active', active);
-      btn.classList.toggle('is-expense', active && isType === 'expense');
-      btn.classList.toggle('is-income', active && isType === 'income');
-      btn.setAttribute('aria-selected', String(active));
-    });
-
-    const cats = state.categories.filter((c) => c.type === ui.txFormType);
-    els.txCategory.innerHTML = cats
-      .map((c) => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.icon)} ${escapeHtml(c.name)}</option>`)
-      .join('');
-
-    if (selectedCatId && cats.some((c) => c.id === selectedCatId)) {
-      els.txCategory.value = selectedCatId;
-    }
-
-    els.txNote.placeholder = ui.txFormType === 'expense'
-      ? 'Например: аренда за декабрь, продукты в супермаркете'
-      : 'Например: аванс, проект для клиента, премия';
-  }
-
-  function handleSaveTransaction(keepOpen) {
-    els.txFormError.hidden = true;
-    const cents = parseAmountToCents(els.txAmount.value);
-    if (cents === null) {
-      showFormError(els.txFormError, 'Введите корректную положительную сумму (например: 1500 или 1250,50).');
+    var type = els.typeIncome.checked ? 'income' : 'expense';
+    var amountMinor = parseAmountToMinor(els.txAmount.value);
+    if (amountMinor === null) {
+      showFormError('Введите корректную положительную сумму (например: 450 или 199.90).');
       els.txAmount.focus();
       return;
     }
 
-    const categoryId = els.txCategory.value;
-    const cat = getCategoryById(categoryId);
-    if (!cat || cat.type !== ui.txFormType) {
-      showFormError(els.txFormError, 'Выберите категорию из списка.');
-      return;
-    }
-
-    const date = els.txDate.value;
+    var date = els.txDate.value;
     if (!isValidISODate(date)) {
-      showFormError(els.txFormError, 'Укажите корректную дату операции.');
+      showFormError('Выберите корректную дату операции.');
       els.txDate.focus();
       return;
     }
 
-    const note = els.txNote.value.trim().slice(0, 160);
-    const nowIso = new Date().toISOString();
-
-    if (ui.editingTxId) {
-      const idx = state.transactions.findIndex((t) => t.id === ui.editingTxId);
-      if (idx !== -1) {
-        state.transactions[idx] = {
-          ...state.transactions[idx],
-          type: ui.txFormType,
-          amountCents: cents,
-          categoryId,
-          date,
-          note,
-          updatedAt: nowIso,
-        };
-      }
-      saveState();
-      render();
-      closeDialog(els.txModal);
-      showToast('Операция обновлена');
+    var categoryId = els.txCategory.value;
+    if (!state.categories.some(function (c) { return c.id === categoryId && c.type === type; })) {
+      showFormError('Выберите категорию для выбранного типа операции.');
+      els.txCategory.focus();
       return;
     }
 
-    const tx = {
+    var note = els.txNote.value.trim().slice(0, 120);
+    var nowISO = new Date().toISOString();
+
+    if (ui.editingTxId) {
+      var existing = state.transactions.find(function (t) { return t.id === ui.editingTxId; });
+      if (existing) {
+        existing.type = type;
+        existing.amountMinor = amountMinor;
+        existing.categoryId = categoryId;
+        existing.date = date;
+        existing.note = note;
+        existing.updatedAt = nowISO;
+        saveState();
+        resetTxForm(true);
+        renderApp();
+        showToast('Операция обновлена');
+        return;
+      }
+    }
+
+    state.transactions.push({
       id: generateId('tx'),
-      type: ui.txFormType,
-      amountCents: cents,
-      categoryId,
-      date,
-      note,
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    };
+      type: type,
+      amountMinor: amountMinor,
+      categoryId: categoryId,
+      date: date,
+      note: note,
+      createdAt: nowISO,
+      updatedAt: nowISO
+    });
 
-    state.transactions.push(tx);
+    // Ensure selected year matches added transaction year if currently filtered
+    var txYear = Number(date.slice(0, 4));
+    if (ui.selectedYear !== null && ui.selectedYear !== txYear) {
+      ui.selectedYear = txYear;
+      ui.selectedQuarter = null;
+      ui.selectedMonth = null;
+    }
+
     saveState();
-
-    // Если операция попала в другой месяц при режиме «Месяц», подскажем пользователю
-    const txMonthKey = getMonthKey(date);
-    const currentKey = formatMonthKey(ui.anchorYear, ui.anchorMonth);
-    if (ui.periodMode === 'month' && txMonthKey !== currentKey) {
-      const [y, m] = txMonthKey.split('-').map(Number);
-      ui.anchorYear = y;
-      ui.anchorMonth = m - 1;
-    } else if (ui.periodMode === 'year' && Number(date.slice(0, 4)) !== ui.anchorYear) {
-      ui.anchorYear = Number(date.slice(0, 4));
-    }
-
-    render();
-
-    if (keepOpen) {
-      els.txAmount.value = '';
-      els.txNote.value = '';
-      els.txAmount.focus();
-      showToast(`Добавлено: ${cat.icon} ${cat.name} (${formatMoney(cents)})`);
-    } else {
-      closeDialog(els.txModal);
-      showToast('Операция добавлена');
-    }
+    resetTxForm(true);
+    renderApp();
+    showToast('Операция добавлена');
   }
 
-  function deleteTransaction(txId) {
-    const idx = state.transactions.findIndex((t) => t.id === txId);
-    if (idx === -1) return;
+  // ---------- Categories Management ----------
 
-    const [removed] = state.transactions.splice(idx, 1);
-    saveState();
-    render();
-
-    if (ui.pendingUndo && ui.pendingUndo.timerId) {
-      clearTimeout(ui.pendingUndo.timerId);
-    }
-
-    const timerId = setTimeout(() => {
-      ui.pendingUndo = null;
-    }, 6000);
-
-    ui.pendingUndo = { tx: removed, timerId };
-
-    showToast('Операция удалена', 'info', {
-      duration: 6000,
-      actionLabel: 'Отменить',
-      onAction: () => {
-        if (!ui.pendingUndo) return;
-        clearTimeout(ui.pendingUndo.timerId);
-        const restore = ui.pendingUndo.tx;
-        ui.pendingUndo = null;
-        if (!state.transactions.some((t) => t.id === restore.id)) {
-          state.transactions.push(restore);
-          saveState();
-          render();
-        }
-        showToast('Операция восстановлена');
-      },
+  function renderIconPicker() {
+    els.catIconPicker.textContent = '';
+    CUSTOM_ICONS.forEach(function (icon) {
+      els.catIconPicker.appendChild(createEl('button', {
+        className: 'icon-choice' + (ui.selectedIcon === icon ? ' is-selected' : ''),
+        text: icon,
+        attrs: { type: 'button', 'aria-label': 'Иконка ' + icon },
+        dataset: { icon: icon }
+      }));
     });
   }
 
-  /* ==========================================================================
-     Управление категориями
-     ========================================================================== */
+  function renderManageCategoriesList() {
+    els.catManageList.textContent = '';
+    state.categories.forEach(function (cat) {
+      var dot = createEl('span', { className: 'cat-dot' });
+      dot.style.backgroundColor = cat.color;
 
-  function openCategoriesModal(initialType) {
-    if (initialType === 'income' || initialType === 'expense') {
-      ui.catTab = initialType;
-    }
-    resetCategoryEditor();
-    renderCategoriesModal();
-    openDialog(els.catModal);
+      var info = createEl('div', { className: 'cat-manage-info' }, [
+        dot,
+        createEl('span', { text: cat.icon + ' ' + cat.name }),
+        createEl('span', {
+          className: 'cat-type-tag ' + (cat.type === 'income' ? 'is-income' : 'is-expense'),
+          text: cat.type === 'income' ? 'Доход' : 'Расход'
+        })
+      ]);
+
+      var right = cat.isCustom
+        ? createEl('button', {
+            className: 'btn-icon btn-icon-danger',
+            text: '🗑',
+            attrs: { type: 'button', title: 'Удалить категорию', 'aria-label': 'Удалить категорию' },
+            dataset: { deleteCategoryId: cat.id }
+          })
+        : createEl('span', { className: 'optional', text: 'Базовая' });
+
+      els.catManageList.appendChild(createEl('li', { className: 'cat-manage-item' }, [info, right]));
+    });
   }
 
-  function resetCategoryEditor() {
-    ui.editingCatId = null;
-    els.catEditorTitle.textContent = 'Добавить категорию';
-    els.btnCatSubmit.textContent = 'Добавить категорию';
-    els.btnCatCancelEdit.hidden = true;
+  function openCategoriesDialog() {
+    els.catFormError.classList.add('hidden');
     els.catName.value = '';
-    els.catIcon.value = ui.catTab === 'expense' ? '🏷️' : '💰';
-    els.catColor.value = ui.catTab === 'expense' ? '#6366f1' : '#16a34a';
-    els.catFormError.hidden = true;
-    renderSwatches();
+    renderIconPicker();
+    renderManageCategoriesList();
+    els.categoriesDialog.showModal();
   }
 
-  function renderSwatches() {
-    const emojis = EMOJI_SWATCHES[ui.catTab];
-    els.emojiSwatches.innerHTML = emojis
-      .map((e) => `<button type="button" class="emoji-swatch" data-pick-emoji="${escapeHtml(e)}" title="${escapeHtml(e)}">${escapeHtml(e)}</button>`)
-      .join('');
-
-    els.emojiSwatches.querySelectorAll('[data-pick-emoji]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        els.catIcon.value = btn.dataset.pickEmoji;
-      });
-    });
-
-    const activeColor = els.catColor.value.toLowerCase();
-    els.colorSwatches.innerHTML = COLOR_SWATCHES
-      .map((c) => `<button type="button" class="color-swatch ${c.toLowerCase() === activeColor ? 'is-selected' : ''}" style="background:${c}" data-pick-color="${c}" aria-label="Цвет ${c}"></button>`)
-      .join('');
-
-    els.colorSwatches.querySelectorAll('[data-pick-color]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        els.catColor.value = btn.dataset.pickColor;
-        renderSwatches();
-      });
-    });
-  }
-
-  function renderCategoriesModal() {
-    els.catTabBtns.forEach((btn) => {
-      const active = btn.dataset.catTab === ui.catTab;
-      btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-selected', String(active));
-    });
-
-    const cats = state.categories.filter((c) => c.type === ui.catTab);
-    els.catList.innerHTML = cats.map((c) => {
-      const count = state.transactions.filter((t) => t.categoryId === c.id).length;
-      return `
-        <div class="cat-item">
-          <div class="cat-item-icon" style="background:${hexToRgba(c.color, 0.16)}">${escapeHtml(c.icon)}</div>
-          <div class="cat-item-name">${escapeHtml(c.name)}${c.isSystem ? ' <span class="text-muted">(системная)</span>' : ''}</div>
-          <span class="cat-item-count">${count} ${pluralize(count, 'оп.', 'оп.', 'оп.')}</span>
-          <div class="tx-actions">
-            <button type="button" class="tx-action-btn" data-edit-cat="${escapeHtml(c.id)}" title="Редактировать" aria-label="Редактировать категорию">
-              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 20h9"/>
-                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/>
-              </svg>
-            </button>
-            ${c.isSystem ? '' : `
-              <button type="button" class="tx-action-btn is-delete" data-delete-cat="${escapeHtml(c.id)}" title="Удалить" aria-label="Удалить категорию">
-                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M3 6h18"/>
-                  <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
-                  <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
-                </svg>
-              </button>
-            `}
-          </div>
-        </div>
-      `;
-    }).join('');
-
-    els.catList.querySelectorAll('[data-edit-cat]').forEach((btn) => {
-      btn.addEventListener('click', () => startEditCategory(btn.dataset.editCat));
-    });
-    els.catList.querySelectorAll('[data-delete-cat]').forEach((btn) => {
-      btn.addEventListener('click', () => deleteCategory(btn.dataset.deleteCat));
-    });
-  }
-
-  function startEditCategory(catId) {
-    const cat = getCategoryById(catId);
-    if (!cat) return;
-    ui.editingCatId = cat.id;
-    els.catEditorTitle.textContent = `Редактировать: ${cat.name}`;
-    els.btnCatSubmit.textContent = 'Сохранить';
-    els.btnCatCancelEdit.hidden = false;
-    els.catName.value = cat.name;
-    els.catIcon.value = cat.icon;
-    els.catColor.value = cat.color;
-    els.catFormError.hidden = true;
-    renderSwatches();
-    els.catName.focus();
-  }
-
-  function handleSaveCategory(e) {
+  function handleAddCategory(e) {
     e.preventDefault();
-    els.catFormError.hidden = true;
+    els.catFormError.classList.add('hidden');
 
-    const name = els.catName.value.trim().slice(0, 32);
-    const icon = (els.catIcon.value.trim() || '🏷️').slice(0, 4);
-    const color = isValidHexColor(els.catColor.value) ? els.catColor.value : '#64748b';
+    var name = els.catName.value.trim().slice(0, 32);
+    var type = els.catType.value === 'income' ? 'income' : 'expense';
+    var color = /^#[0-9a-fA-F]{6}$/.test(els.catColor.value) ? els.catColor.value : '#d9f900';
 
-    if (name.length < 2) {
-      showFormError(els.catFormError, 'Название категории должно содержать минимум 2 символа.');
+    if (!name) {
+      els.catFormError.textContent = 'Введите название категории.';
+      els.catFormError.classList.remove('hidden');
       els.catName.focus();
       return;
     }
 
-    const duplicate = state.categories.some(
-      (c) => c.type === ui.catTab && c.name.toLowerCase() === name.toLowerCase() && c.id !== ui.editingCatId
-    );
-    if (duplicate) {
-      showFormError(els.catFormError, 'Категория с таким названием уже существует.');
+    if (state.categories.some(function (c) { return c.type === type && c.name.toLowerCase() === name.toLowerCase(); })) {
+      els.catFormError.textContent = 'Категория с таким названием уже существует.';
+      els.catFormError.classList.remove('hidden');
       return;
     }
 
-    if (ui.editingCatId) {
-      const cat = getCategoryById(ui.editingCatId);
-      if (cat) {
-        cat.name = name;
-        cat.icon = icon;
-        cat.color = color;
-      }
-      showToast('Категория обновлена');
-    } else {
-      state.categories.push({
-        id: generateId('cat'),
-        name,
-        type: ui.catTab,
-        icon,
-        color,
-        isSystem: false,
-      });
-      showToast('Категория добавлена');
-    }
+    state.categories.push({
+      id: generateId('cat_custom'),
+      name: name,
+      type: type,
+      icon: ui.selectedIcon || '📦',
+      color: color,
+      isCustom: true
+    });
 
     saveState();
-    resetCategoryEditor();
-    renderCategoriesModal();
-    if (els.txModal.open) syncTxFormTypeUI(els.txCategory.value);
-    render();
+    els.catName.value = '';
+    renderManageCategoriesList();
+    renderCategorySelectForForm(els.txCategory.value);
+    renderFilterCategorySelect();
+    renderApp();
+    showToast('Категория «' + name + '» добавлена');
   }
 
-  function deleteCategory(catId) {
-    const cat = getCategoryById(catId);
-    if (!cat || cat.isSystem) return;
-
-    const fallbackId = SYSTEM_CATEGORY_IDS[cat.type];
-    let moved = 0;
-    for (const t of state.transactions) {
-      if (t.categoryId === cat.id) {
-        t.categoryId = fallbackId;
-        moved += 1;
-      }
-    }
-
-    state.categories = state.categories.filter((c) => c.id !== cat.id);
-    if (ui.filters.categoryId === cat.id) ui.filters.categoryId = 'all';
-    if (ui.editingCatId === cat.id) resetCategoryEditor();
+  function performDeleteCategory(cat) {
+    var fallbackId = cat.type === 'income' ? 'cat_inc_other' : 'cat_exp_other';
+    state.transactions.forEach(function (tx) {
+      if (tx.categoryId === cat.id) tx.categoryId = fallbackId;
+    });
+    state.categories = state.categories.filter(function (c) { return c.id !== cat.id; });
+    if (ui.filterCategory === cat.id) ui.filterCategory = 'all';
 
     saveState();
-    renderCategoriesModal();
-    if (els.txModal.open) syncTxFormTypeUI();
-    render();
+    renderManageCategoriesList();
+    renderCategorySelectForForm();
+    renderFilterCategorySelect();
+    renderApp();
+    showToast('Категория удалена');
+  }
 
-    showToast(
-      moved > 0
-        ? `Категория «${cat.name}» удалена. Перенесено операций в «Другое»: ${moved}.`
-        : `Категория «${cat.name}» удалена.`
+  function requestDeleteCategory(catId) {
+    var cat = state.categories.find(function (c) { return c.id === catId && c.isCustom; });
+    if (!cat) return;
+
+    var usedCount = state.transactions.filter(function (tx) { return tx.categoryId === cat.id; }).length;
+    if (usedCount === 0) {
+      performDeleteCategory(cat);
+      return;
+    }
+
+    var targetName = cat.type === 'income' ? '«Прочие доходы»' : '«Прочие расходы»';
+    openConfirmDialog(
+      'В категории «' + cat.name + '» найдено операций: ' + usedCount +
+      '. При удалении они будут перенесены в ' + targetName + '. Продолжить?',
+      function () { performDeleteCategory(cat); }
     );
   }
 
-  /* ==========================================================================
-     Экспорт, импорт, демо-данные, очистка
-     ========================================================================== */
+  // ---------- Export / Import ----------
 
-  function downloadFile(content, filename, mimeType) {
-    const blob = new Blob([content], { type: mimeType });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
+  function downloadBlob(blob, filename) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
     a.href = url;
     a.download = filename;
     document.body.appendChild(a);
     a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
 
   function exportJSON() {
-    const payload = {
-      ...state,
-      exportedAt: new Date().toISOString(),
-    };
-    const stamp = getTodayISO();
-    downloadFile(JSON.stringify(payload, null, 2), `mybudget-backup-${stamp}.json`, 'application/json;charset=utf-8');
-    showToast('Резервная копия JSON сохранена');
+    var blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json;charset=utf-8' });
+    downloadBlob(blob, 'finance-backup-' + getTodayISO() + '.json');
+    showToast('Резервная копия JSON скачана');
   }
 
-  function csvCell(value) {
-    let str = String(value ?? '');
-    if (/^[=+\-@\t\r]/.test(str)) {
-      str = `'${str}`;
-    }
+  function escapeCsvCell(val) {
+    var str = String(val == null ? '' : val);
     if (/[;"\n\r]/.test(str)) {
-      str = `"${str.replace(/"/g, '""')}"`;
+      return '"' + str.replace(/"/g, '""') + '"';
     }
     return str;
   }
 
   function exportCSV() {
-    const header = ['Дата', 'Тип', 'Категория', 'Сумма', 'Валюта', 'Описание'];
-    const sorted = [...state.transactions].sort((a, b) => b.date.localeCompare(a.date));
-    const rows = sorted.map((t) => {
-      const cat = getCategoryById(t.categoryId);
-      const sign = t.type === 'expense' ? '-' : '';
-      const amountStr = `${sign}${(t.amountCents / 100).toFixed(2).replace('.', ',')}`;
-      return [
-        csvCell(t.date),
-        csvCell(t.type === 'income' ? 'Доход' : 'Расход'),
-        csvCell(cat ? cat.name : 'Другое'),
-        csvCell(amountStr),
-        csvCell(state.settings.currency),
-        csvCell(t.note || ''),
-      ].join(';');
+    var categoryMap = buildCategoryMap(state.categories);
+    var periodTx = filterBySlicers(state.transactions);
+    var filtered = filterHistoryTransactions(periodTx, categoryMap);
+    var sorted = sortTransactions(filtered, ui.filterSort);
+
+    if (sorted.length === 0) {
+      showToast('Нет операций для экспорта в CSV за текущий выбор');
+      return;
+    }
+
+    var lines = ['Дата;Тип;Категория;Сумма;Валюта;Комментарий'];
+    sorted.forEach(function (tx) {
+      var cat = getCategoryOrFallback(categoryMap, tx.categoryId, tx.type);
+      lines.push([
+        escapeCsvCell(tx.date),
+        escapeCsvCell(tx.type === 'income' ? 'Доход' : 'Расход'),
+        escapeCsvCell(cat.name),
+        escapeCsvCell(formatMinorPlain(tx.amountMinor).replace('.', ',')),
+        escapeCsvCell(state.settings.currency),
+        escapeCsvCell(tx.note)
+      ].join(';'));
     });
 
-    const csv = '\uFEFF' + [header.join(';'), ...rows].join('\r\n');
-    downloadFile(csv, `mybudget-operations-${getTodayISO()}.csv`, 'text/csv;charset=utf-8');
-    showToast('Таблица CSV экспортирована');
+    var blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    downloadBlob(blob, 'finance-export-' + getTodayISO() + '.csv');
+    showToast('CSV-отчёт скачан (' + sorted.length + ' операций)');
   }
 
-  function handleImportJSON(e) {
-    const file = e.target.files && e.target.files[0];
+  function validateImportedPayload(parsed) {
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.transactions)) {
+      return { error: 'Некорректная структура файла: отсутствует массив transactions.' };
+    }
+
+    var categories = Array.isArray(parsed.categories)
+      ? parsed.categories.map(sanitizeCategory).filter(Boolean)
+      : [];
+
+    var transactions = [];
+    var invalidCount = 0;
+    parsed.transactions.forEach(function (item) {
+      var clean = sanitizeTransaction(item);
+      if (clean) transactions.push(clean);
+      else invalidCount += 1;
+    });
+
+    if (transactions.length === 0 && parsed.transactions.length > 0) {
+      return { error: 'Ни одна операция в файле не прошла проверку формата.' };
+    }
+
+    var settings = null;
+    if (parsed.settings && typeof parsed.settings === 'object') {
+      settings = {
+        currency: CURRENCIES[parsed.settings.currency] ? parsed.settings.currency : state.settings.currency,
+        theme: (parsed.settings.theme === 'light' || parsed.settings.theme === 'dark')
+          ? parsed.settings.theme
+          : state.settings.theme
+      };
+    }
+
+    return { categories: categories, transactions: transactions, invalidCount: invalidCount, settings: settings };
+  }
+
+  function openImportDialog() {
+    ui.pendingImport = null;
+    els.importFile.value = '';
+    els.importPreview.classList.add('hidden');
+    els.importPreview.textContent = '';
+    els.importError.classList.add('hidden');
+    els.btnConfirmImport.disabled = true;
+    els.importDialog.showModal();
+  }
+
+  function handleImportFileChange() {
+    ui.pendingImport = null;
+    els.importPreview.classList.add('hidden');
+    els.importError.classList.add('hidden');
+    els.btnConfirmImport.disabled = true;
+
+    var file = els.importFile.files && els.importFile.files[0];
     if (!file) return;
-    const modeInput = document.querySelector('input[name="import-mode"]:checked');
-    const mode = modeInput ? modeInput.value : 'merge';
 
-    const reader = new FileReader();
-    reader.onload = () => {
+    var reader = new FileReader();
+    reader.onload = function () {
       try {
-        const parsed = JSON.parse(String(reader.result));
-        if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.transactions)) {
-          throw new Error('Invalid format');
+        var parsed = JSON.parse(String(reader.result || ''));
+        var result = validateImportedPayload(parsed);
+        if (result.error) {
+          els.importError.textContent = result.error;
+          els.importError.classList.remove('hidden');
+          return;
         }
-        const incoming = normalizeState(parsed);
-
-        if (mode === 'replace') {
-          state = incoming;
-          showToast(`Данные заменены. Загружено операций: ${state.transactions.length}`);
-        } else {
-          const existingCatIds = new Set(state.categories.map((c) => c.id));
-          let addedCats = 0;
-          for (const c of incoming.categories) {
-            if (!existingCatIds.has(c.id)) {
-              state.categories.push(c);
-              existingCatIds.add(c.id);
-              addedCats += 1;
-            }
-          }
-
-          const existingTxIds = new Set(state.transactions.map((t) => t.id));
-          let addedTxs = 0;
-          for (const t of incoming.transactions) {
-            if (!existingTxIds.has(t.id)) {
-              state.transactions.push(t);
-              existingTxIds.add(t.id);
-              addedTxs += 1;
-            }
-          }
-          showToast(`Импорт завершён: +${addedTxs} опер., +${addedCats} кат.`);
+        ui.pendingImport = result;
+        var previewText = 'Найдено операций: ' + result.transactions.length + ', категорий: ' + result.categories.length + '.';
+        if (result.invalidCount > 0) {
+          previewText += ' Пропущено некорректных записей: ' + result.invalidCount + '.';
         }
-
-        saveState();
-        els.settingsCurrency.value = state.settings.currency;
-        render();
-      } catch (_) {
-        showToast('Ошибка импорта: файл не похож на корректный JSON-бэкап МойБюджет.', 'error');
-      } finally {
-        els.inputImportJson.value = '';
+        els.importPreview.textContent = previewText;
+        els.importPreview.classList.remove('hidden');
+        els.btnConfirmImport.disabled = false;
+      } catch (err) {
+        els.importError.textContent = 'Ошибка чтения JSON: проверьте корректность файла.';
+        els.importError.classList.remove('hidden');
       }
-    };
-    reader.onerror = () => {
-      showToast('Не удалось прочитать файл.', 'error');
-      els.inputImportJson.value = '';
     };
     reader.readAsText(file, 'utf-8');
   }
 
-  function loadDemoData() {
-    const today = new Date();
-    const baseCats = ensureSystemCategories(state.categories);
-    state.categories = baseCats;
+  function handleImportSubmit(e) {
+    e.preventDefault();
+    if (!ui.pendingImport) return;
 
-    const makeDate = (monthOffset, day) => {
-      const { year, month } = addMonths(today.getFullYear(), today.getMonth(), monthOffset);
-      const maxDay = getDaysInMonth(year, month);
-      const safeDay = Math.min(Math.max(1, day), maxDay);
-      if (monthOffset === 0 && safeDay > today.getDate()) {
-        return formatLocalISO(new Date(year, month, today.getDate()));
+    var modeInput = els.importForm.querySelector('input[name="import-mode"]:checked');
+    var mode = modeInput ? modeInput.value : 'merge';
+    var data = ui.pendingImport;
+
+    if (mode === 'replace') {
+      state.categories = data.categories.length > 0 ? ensureFallbackCategories(data.categories) : cloneDefaults();
+      state.transactions = data.transactions;
+      if (data.settings) {
+        state.settings.currency = data.settings.currency;
+        state.settings.locale = CURRENCIES[data.settings.currency].locale;
+        state.settings.theme = data.settings.theme;
       }
-      return formatLocalISO(new Date(year, month, safeDay));
-    };
-
-    const template = [
-      // Доходы
-      { off: 0, day: 5, type: 'income', cat: 'cat_inc_salary', rub: 95000, note: 'Зарплата за месяц' },
-      { off: 0, day: 12, type: 'income', cat: 'cat_inc_side', rub: 18500, note: 'Подработка: настройка сайта' },
-      { off: -1, day: 5, type: 'income', cat: 'cat_inc_salary', rub: 95000, note: 'Зарплата' },
-      { off: -1, day: 20, type: 'income', cat: 'cat_inc_bonus', rub: 22000, note: 'Квартальная премия' },
-      { off: -2, day: 5, type: 'income', cat: 'cat_inc_salary', rub: 92000, note: 'Зарплата' },
-      { off: -2, day: 17, type: 'income', cat: 'cat_inc_gift', rub: 3400, note: 'Кэшбэк по карте' },
-
-      // Расходы — текущий месяц
-      { off: 0, day: 1, type: 'expense', cat: 'cat_exp_rent', rub: 38000, note: 'Аренда квартиры' },
-      { off: 0, day: 3, type: 'expense', cat: 'cat_exp_utilities', rub: 6450, note: 'ЖКХ и интернет' },
-      { off: 0, day: 4, type: 'expense', cat: 'cat_exp_subscriptions', rub: 1290, note: 'Кино, музыка, облако' },
-      { off: 0, day: 6, type: 'expense', cat: 'cat_exp_groceries', rub: 5820, note: 'Продукты на неделю' },
-      { off: 0, day: 8, type: 'expense', cat: 'cat_exp_transport', rub: 2700, note: 'Проездной на месяц' },
-      { off: 0, day: 10, type: 'expense', cat: 'cat_exp_dining', rub: 1950, note: 'Обед и кофе с друзьями' },
-      { off: 0, day: 13, type: 'expense', cat: 'cat_exp_groceries', rub: 4910.5, note: 'Супермаркет' },
-      { off: 0, day: 14, type: 'expense', cat: 'cat_exp_health', rub: 2300, note: 'Аптека и витамины' },
-
-      // Расходы — прошлый месяц
-      { off: -1, day: 1, type: 'expense', cat: 'cat_exp_rent', rub: 38000, note: 'Аренда квартиры' },
-      { off: -1, day: 4, type: 'expense', cat: 'cat_exp_utilities', rub: 6180, note: 'ЖКХ, свет, вода' },
-      { off: -1, day: 4, type: 'expense', cat: 'cat_exp_subscriptions', rub: 1290, note: 'Ежемесячные подписки' },
-      { off: -1, day: 9, type: 'expense', cat: 'cat_exp_groceries', rub: 11200, note: 'Продукты' },
-      { off: -1, day: 15, type: 'expense', cat: 'cat_exp_shopping', rub: 7600, note: 'Зимняя одежда' },
-      { off: -1, day: 21, type: 'expense', cat: 'cat_exp_dining', rub: 4400, note: 'Кафе и доставка' },
-      { off: -1, day: 24, type: 'expense', cat: 'cat_exp_fun', rub: 3200, note: 'Кино и выставка' },
-      { off: -1, day: 27, type: 'expense', cat: 'cat_exp_groceries', rub: 8450, note: 'Продукты к концу месяца' },
-
-      // Расходы — 2 месяца назад
-      { off: -2, day: 1, type: 'expense', cat: 'cat_exp_rent', rub: 38000, note: 'Аренда квартиры' },
-      { off: -2, day: 5, type: 'expense', cat: 'cat_exp_utilities', rub: 5890, note: 'Коммунальные услуги' },
-      { off: -2, day: 5, type: 'expense', cat: 'cat_exp_subscriptions', rub: 1290, note: 'Подписки' },
-      { off: -2, day: 11, type: 'expense', cat: 'cat_exp_groceries', rub: 16400, note: 'Продукты за месяц' },
-      { off: -2, day: 14, type: 'expense', cat: 'cat_exp_transport', rub: 3500, note: 'Транспорт и такси' },
-      { off: -2, day: 19, type: 'expense', cat: 'cat_exp_fun', rub: 4100, note: 'Концерт' },
-    ];
-
-    const nowIso = new Date().toISOString();
-    const validCatIds = new Set(state.categories.map((c) => c.id));
-
-    for (const item of template) {
-      const categoryId = validCatIds.has(item.cat) ? item.cat : SYSTEM_CATEGORY_IDS[item.type];
-      state.transactions.push({
-        id: generateId('tx_demo'),
-        type: item.type,
-        amountCents: Math.round(item.rub * 100),
-        categoryId,
-        date: makeDate(item.off, item.day),
-        note: item.note,
-        createdAt: nowIso,
-        updatedAt: nowIso,
+      showToast('Данные заменены (импортировано операций: ' + data.transactions.length + ')');
+    } else {
+      var catIds = {};
+      state.categories.forEach(function (c) { catIds[c.id] = true; });
+      data.categories.forEach(function (c) {
+        if (!catIds[c.id]) {
+          state.categories.push(c);
+          catIds[c.id] = true;
+        }
       });
+
+      var txIds = {};
+      state.transactions.forEach(function (t) { txIds[t.id] = true; });
+      var added = 0;
+      data.transactions.forEach(function (t) {
+        if (!txIds[t.id]) {
+          state.transactions.push(t);
+          txIds[t.id] = true;
+          added += 1;
+        }
+      });
+      showToast('Импорт завершён: добавлено новых операций — ' + added);
     }
 
     saveState();
-    ui.periodMode = 'month';
-    ui.anchorYear = today.getFullYear();
-    ui.anchorMonth = today.getMonth();
-    closeDialog(els.dataModal);
-    render();
-    showToast(`Загружено демо-операций: ${template.length}`);
+    renderCategorySelectForForm();
+    renderFilterCategorySelect();
+    renderApp();
+    els.importDialog.close();
   }
 
-  function clearAllData() {
-    state = {
-      schemaVersion: SCHEMA_VERSION,
-      settings: { ...state.settings },
-      categories: createDefaultCategories(),
-      transactions: [],
-    };
-    resetFilters();
-    saveState();
-    els.btnClearRequest.hidden = false;
-    els.clearConfirmInline.hidden = true;
-    closeDialog(els.dataModal);
-    render();
-    showToast('Все данные очищены');
+  // ---------- Confirm Dialog & Toasts ----------
+
+  function openConfirmDialog(message, onConfirm) {
+    els.confirmMessage.textContent = message;
+    ui.confirmCallback = onConfirm;
+    els.confirmDialog.showModal();
   }
 
-  function resetFilters() {
-    ui.filters = {
-      type: 'all',
-      categoryId: 'all',
-      query: '',
-      sort: 'date_desc',
-    };
-    els.filterSearch.value = '';
-    render();
-  }
+  function showToast(message, opts) {
+    var toast = createEl('div', { className: 'toast' });
+    toast.appendChild(createEl('span', { text: message }));
 
-  /* ==========================================================================
-     Вспомогательные UI-функции
-     ========================================================================== */
+    var timerId = null;
+    function dismiss() {
+      if (timerId) clearTimeout(timerId);
+      if (toast.parentNode) toast.parentNode.removeChild(toast);
+    }
 
-  function showFormError(el, message) {
-    el.textContent = message;
-    el.hidden = false;
-  }
-
-  function showToast(message, kind = 'info', options = {}) {
-    const toast = document.createElement('div');
-    toast.className = `toast ${kind === 'error' ? 'is-error' : ''}`;
-
-    const text = document.createElement('span');
-    text.textContent = message;
-    toast.appendChild(text);
-
-    if (options.actionLabel && typeof options.onAction === 'function') {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'toast-undo';
-      btn.textContent = options.actionLabel;
-      btn.addEventListener('click', () => {
-        options.onAction();
-        toast.remove();
+    if (opts && opts.undoLabel && typeof opts.onUndo === 'function') {
+      var undoBtn = createEl('button', {
+        className: 'toast-undo',
+        text: opts.undoLabel,
+        attrs: { type: 'button' }
       });
-      toast.appendChild(btn);
+      undoBtn.addEventListener('click', function () {
+        opts.onUndo();
+        dismiss();
+      });
+      toast.appendChild(undoBtn);
     }
 
     els.toastContainer.appendChild(toast);
-    const duration = options.duration || 3500;
-    setTimeout(() => toast.remove(), duration);
+    timerId = setTimeout(dismiss, opts && opts.onUndo ? 5500 : 3200);
   }
 
-  /* ==========================================================================
-     Привязка событий
-     ========================================================================== */
+  // ---------- Events ----------
 
   function bindEvents() {
-    // Верхняя панель
-    els.btnAddTx.addEventListener('click', () => openTxModal(null));
-    els.btnOpenCategories.addEventListener('click', () => openCategoriesModal('expense'));
-    els.btnOpenData.addEventListener('click', () => {
-      els.settingsCurrency.value = state.settings.currency;
-      els.btnClearRequest.hidden = false;
-      els.clearConfirmInline.hidden = true;
-      openDialog(els.dataModal);
+    window.addEventListener('hashchange', function () {
+      ui.currentPage = parseHashRoute();
+      renderApp();
     });
-    els.btnToggleTheme.addEventListener('click', () => {
-      state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark';
+
+    document.querySelectorAll('[data-nav]').forEach(function (link) {
+      link.addEventListener('click', function (e) {
+        e.preventDefault();
+        navigateTo(link.dataset.nav);
+      });
+    });
+
+    els.btnMobileMenu.addEventListener('click', function () {
+      var isOpen = els.sidebarCollapsible.classList.toggle('is-open');
+      els.btnMobileMenu.setAttribute('aria-expanded', String(isOpen));
+    });
+
+    els.btnQuickAdd.addEventListener('click', function () {
+      navigateTo('transactions');
+      setTimeout(function () { els.txAmount.focus(); }, 40);
+    });
+
+    // Slicers
+    els.slicerYears.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-year]');
+      if (!btn) return;
+      var y = Number(btn.dataset.year);
+      ui.selectedYear = ui.selectedYear === y ? null : y;
+      renderApp();
+    });
+
+    els.slicerQuarters.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-quarter]');
+      if (!btn) return;
+      var q = Number(btn.dataset.quarter);
+      ui.selectedQuarter = ui.selectedQuarter === q ? null : q;
+      ui.selectedMonth = null;
+      renderApp();
+    });
+
+    els.slicerMonths.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-month]');
+      if (!btn) return;
+      var m = Number(btn.dataset.month);
+      ui.selectedMonth = ui.selectedMonth === m ? null : m;
+      if (ui.selectedMonth !== null) {
+        ui.selectedQuarter = Math.floor(m / 3) + 1;
+      }
+      renderApp();
+    });
+
+    document.querySelectorAll('[data-clear-slicer]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var which = btn.dataset.clearSlicer;
+        if (which === 'year') ui.selectedYear = null;
+        else if (which === 'quarter') ui.selectedQuarter = null;
+        else if (which === 'month') ui.selectedMonth = null;
+        renderApp();
+      });
+    });
+
+    // Home bars jump to filtered transactions
+    function handleHomeJump(e) {
+      var btn = e.target.closest('[data-jump-category-id]');
+      if (!btn) return;
+      ui.filterCategory = btn.dataset.jumpCategoryId;
+      ui.filterType = btn.dataset.jumpType || 'all';
+      els.filterCategory.value = ui.filterCategory;
+      els.filterType.value = ui.filterType;
+      navigateTo('transactions');
+    }
+    els.homeIncomeBars.addEventListener('click', handleHomeJump);
+    els.homeExpenseStructure.addEventListener('click', handleHomeJump);
+
+    // Settings
+    els.currencySelect.addEventListener('change', function () {
+      var code = els.currencySelect.value;
+      if (CURRENCIES[code]) {
+        state.settings.currency = code;
+        state.settings.locale = CURRENCIES[code].locale;
+        saveState();
+        renderApp();
+      }
+    });
+
+    els.themeSelect.addEventListener('change', function () {
+      state.settings.theme = els.themeSelect.value === 'light' ? 'light' : 'dark';
       saveState();
       applyTheme();
     });
 
-    // Закрытие диалогов по кнопкам и клику по фону
-    document.querySelectorAll('[data-close-dialog]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const dialog = document.getElementById(btn.dataset.closeDialog);
-        if (dialog) closeDialog(dialog);
-      });
+    // Transaction form
+    els.typeExpense.addEventListener('change', function () { renderCategorySelectForForm(); });
+    els.typeIncome.addEventListener('change', function () { renderCategorySelectForForm(); });
+    els.btnCancelEdit.addEventListener('click', function () {
+      resetTxForm(false);
+      renderApp();
+    });
+    els.txForm.addEventListener('submit', handleTxSubmit);
+
+    // Filters on Transactions page
+    els.filterSearch.addEventListener('input', function () {
+      ui.filterSearch = els.filterSearch.value;
+      renderApp();
+    });
+    els.filterType.addEventListener('change', function () {
+      ui.filterType = els.filterType.value;
+      renderApp();
+    });
+    els.filterCategory.addEventListener('change', function () {
+      ui.filterCategory = els.filterCategory.value;
+      renderApp();
+    });
+    els.filterSort.addEventListener('change', function () {
+      ui.filterSort = els.filterSort.value;
+      renderApp();
+    });
+    els.filterDateFrom.addEventListener('change', function () {
+      ui.filterDateFrom = els.filterDateFrom.value;
+      renderApp();
+    });
+    els.filterDateTo.addEventListener('change', function () {
+      ui.filterDateTo = els.filterDateTo.value;
+      renderApp();
     });
 
-    [els.txModal, els.catModal, els.dataModal].forEach((dialog) => {
-      dialog.addEventListener('click', (e) => {
-        if (e.target === dialog) closeDialog(dialog);
-      });
+    els.btnResetFilters.addEventListener('click', function () {
+      ui.filterSearch = '';
+      ui.filterType = 'all';
+      ui.filterCategory = 'all';
+      ui.filterDateFrom = '';
+      ui.filterDateTo = '';
+      els.filterSearch.value = '';
+      els.filterType.value = 'all';
+      els.filterCategory.value = 'all';
+      els.filterDateFrom.value = '';
+      els.filterDateTo.value = '';
+      renderApp();
     });
 
-    // Переключение периода
-    els.periodBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        ui.periodMode = btn.dataset.period;
-        render();
-      });
+    els.txList.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      var action = btn.dataset.action;
+      var id = btn.dataset.id;
+      if (action === 'repeat') repeatTransaction(id);
+      else if (action === 'edit') startEditTransaction(id);
+      else if (action === 'delete') deleteTransactionWithUndo(id);
     });
 
-    els.btnPeriodPrev.addEventListener('click', () => {
-      if (ui.periodMode === 'month') {
-        const prev = addMonths(ui.anchorYear, ui.anchorMonth, -1);
-        ui.anchorYear = prev.year;
-        ui.anchorMonth = prev.month;
-      } else {
-        ui.anchorYear -= 1;
-      }
-      render();
+    // Analytics page
+    els.analyticsBtnExpense.addEventListener('click', function () {
+      ui.analyticsType = 'expense';
+      renderApp();
+    });
+    els.analyticsBtnIncome.addEventListener('click', function () {
+      ui.analyticsType = 'income';
+      renderApp();
     });
 
-    els.btnPeriodNext.addEventListener('click', () => {
-      if (ui.periodMode === 'month') {
-        const next = addMonths(ui.anchorYear, ui.anchorMonth, 1);
-        ui.anchorYear = next.year;
-        ui.anchorMonth = next.month;
-      } else {
-        ui.anchorYear += 1;
-      }
-      render();
+    function jumpFromAnalytics(categoryId) {
+      if (!categoryId) return;
+      ui.filterCategory = categoryId;
+      ui.filterType = 'all';
+      els.filterCategory.value = categoryId;
+      els.filterType.value = 'all';
+      navigateTo('transactions');
+    }
+
+    els.donutContainer.addEventListener('click', function (e) {
+      var seg = e.target.closest('[data-category-id]');
+      if (seg) jumpFromAnalytics(seg.dataset.categoryId);
+    });
+    els.categoryBreakdown.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-category-id]');
+      if (btn) jumpFromAnalytics(btn.dataset.categoryId);
     });
 
-    els.btnPeriodToday.addEventListener('click', () => {
-      const today = new Date();
-      ui.anchorYear = today.getFullYear();
-      ui.anchorMonth = today.getMonth();
-      render();
+    // Categories modal
+    els.btnOpenCategories.addEventListener('click', openCategoriesDialog);
+    els.catForm.addEventListener('submit', handleAddCategory);
+    els.catIconPicker.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-icon]');
+      if (!btn) return;
+      ui.selectedIcon = btn.dataset.icon;
+      renderIconPicker();
+    });
+    els.catManageList.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-delete-category-id]');
+      if (btn) requestDeleteCategory(btn.dataset.deleteCategoryId);
     });
 
-    // Переключение типа кольцевой диаграммы
-    els.chartTypeBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        ui.chartType = btn.dataset.chartType;
-        renderDonutChart(getPeriodTransactions());
-      });
-    });
-
-    // Фильтры истории
-    els.filterTypeBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        ui.filters.type = btn.dataset.filterType;
-        ui.filters.categoryId = 'all';
-        render();
-      });
-    });
-
-    els.filterCategory.addEventListener('change', () => {
-      ui.filters.categoryId = els.filterCategory.value;
-      render();
-    });
-
-    els.filterSearch.addEventListener('input', () => {
-      ui.filters.query = els.filterSearch.value;
-      renderHistory(getPeriodTransactions());
-      els.btnResetFilters.hidden = !hasActiveFilters();
-    });
-
-    els.filterSort.addEventListener('change', () => {
-      ui.filters.sort = els.filterSort.value;
-      renderHistory(getPeriodTransactions());
-      els.btnResetFilters.hidden = !hasActiveFilters();
-    });
-
-    els.btnResetFilters.addEventListener('click', resetFilters);
-
-    // Модалка операции
-    els.txTypeBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        ui.txFormType = btn.dataset.txType;
-        syncTxFormTypeUI();
-      });
-    });
-
-    els.btnQuickManageCats.addEventListener('click', () => openCategoriesModal(ui.txFormType));
-
-    els.txForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      handleSaveTransaction(false);
-    });
-
-    els.btnTxSaveMore.addEventListener('click', () => handleSaveTransaction(true));
-
-    // Модалка категорий
-    els.catTabBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        ui.catTab = btn.dataset.catTab;
-        resetCategoryEditor();
-        renderCategoriesModal();
-      });
-    });
-
-    els.catColor.addEventListener('input', renderSwatches);
-    els.catForm.addEventListener('submit', handleSaveCategory);
-    els.btnCatCancelEdit.addEventListener('click', resetCategoryEditor);
-
-    // Настройки и данные
-    els.settingsCurrency.addEventListener('change', () => {
-      if (els.settingsCurrency.value in CURRENCIES) {
-        state.settings.currency = els.settingsCurrency.value;
-        saveState();
-        render();
-        showToast('Валюта обновлена');
-      }
-    });
-
+    // Import / Export / Reset
     els.btnExportJson.addEventListener('click', exportJSON);
     els.btnExportCsv.addEventListener('click', exportCSV);
-    els.inputImportJson.addEventListener('change', handleImportJSON);
-    els.btnLoadDemo.addEventListener('click', loadDemoData);
+    els.btnOpenImport.addEventListener('click', openImportDialog);
+    els.importFile.addEventListener('change', handleImportFileChange);
+    els.importForm.addEventListener('submit', handleImportSubmit);
 
-    els.btnClearRequest.addEventListener('click', () => {
-      els.btnClearRequest.hidden = true;
-      els.clearConfirmInline.hidden = false;
+    els.btnResetData.addEventListener('click', function () {
+      openConfirmDialog(
+        'Вы уверены, что хотите удалить все операции и пользовательские категории? Рекомендуем сначала сделать экспорт JSON.',
+        function () {
+          var currentCurrency = state.settings.currency;
+          var currentTheme = state.settings.theme;
+          state = createDefaultState();
+          state.settings.currency = currentCurrency;
+          state.settings.locale = CURRENCIES[currentCurrency].locale;
+          state.settings.theme = currentTheme;
+          saveState();
+          resetTxForm(false);
+          renderFilterCategorySelect();
+          renderApp();
+          showToast('Все данные очищены');
+        }
+      );
     });
-    els.btnClearCancel.addEventListener('click', () => {
-      els.clearConfirmInline.hidden = true;
-      els.btnClearRequest.hidden = false;
+
+    els.confirmCancelBtn.addEventListener('click', function () {
+      ui.confirmCallback = null;
+      els.confirmDialog.close();
     });
-    els.btnClearConfirm.addEventListener('click', clearAllData);
+    els.confirmOkBtn.addEventListener('click', function () {
+      var cb = ui.confirmCallback;
+      ui.confirmCallback = null;
+      els.confirmDialog.close();
+      if (typeof cb === 'function') cb();
+    });
 
-    // Горячие клавиши
-    document.addEventListener('keydown', (e) => {
-      const activeTag = document.activeElement ? document.activeElement.tagName : '';
-      const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
-      const anyModalOpen = els.txModal.open || els.catModal.open || els.dataModal.open;
-
-      if (anyModalOpen || isTyping || e.ctrlKey || e.metaKey || e.altKey) return;
-
-      if (e.code === 'KeyN') {
-        e.preventDefault();
-        openTxModal(null);
-      } else if (e.key === '/') {
-        e.preventDefault();
-        els.filterSearch.focus();
-      }
+    document.querySelectorAll('[data-close-dialog]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var dlg = document.getElementById(btn.dataset.closeDialog);
+        if (dlg && dlg.open) dlg.close();
+      });
     });
   }
 
-  /* ==========================================================================
-     Инициализация
-     ========================================================================== */
+  // ---------- Init ----------
 
-  bindEvents();
-  render();
+  function init() {
+    cacheDom();
+    els.txDate.value = getTodayISO();
+    renderCategorySelectForForm();
+    renderFilterCategorySelect();
+    bindEvents();
+    renderApp();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
 })();

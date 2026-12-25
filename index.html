@@ -1,393 +1,542 @@
 <!DOCTYPE html>
-<html lang="ru" data-theme="light">
+<html lang="ru" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="МойБюджет — личный учёт доходов и расходов с категориями, графиками и локальным хранением данных.">
-  <title>МойБюджет — учёт доходов и расходов</title>
+  <title>FinTrack — Бюджет доходов и расходов</title>
   <link rel="stylesheet" href="styles.css">
   <script src="app.js" defer></script>
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Шапка приложения -->
-    <header class="app-header">
-      <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-2"/>
-            <path d="M18 12a2 2 0 0 0 0 4h4v-4h-4Z"/>
-          </svg>
-        </div>
-        <div>
-          <h1 class="brand-title">МойБюджет</h1>
-          <p class="brand-subtitle">Личный учёт доходов и расходов</p>
-        </div>
-      </div>
-
-      <div class="header-actions">
-        <button type="button" class="btn btn-secondary" id="btn-open-categories" title="Управление категориями">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/>
-            <circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>
-          </svg>
-          <span class="btn-label">Категории</span>
-        </button>
-
-        <button type="button" class="btn btn-secondary" id="btn-open-data" title="Валюта, экспорт и импорт">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="3"/>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-          </svg>
-          <span class="btn-label">Данные</span>
-        </button>
-
-        <button type="button" class="btn btn-icon btn-secondary" id="btn-toggle-theme" aria-label="Переключить тему оформления" title="Сменить тему">
-          <svg class="icon theme-icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="4"/>
-            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
-          </svg>
-          <svg class="icon theme-icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
-          </svg>
-        </button>
-
-        <button type="button" class="btn btn-primary" id="btn-add-tx" title="Добавить операцию (клавиша N)">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 5v14M5 12h14"/>
-          </svg>
-          <span>Операция</span>
-        </button>
-      </div>
-    </header>
-
-    <!-- Панель выбора периода -->
-    <section class="period-bar" aria-label="Выбор периода">
-      <div class="segmented" role="tablist" aria-label="Режим периода">
-        <button type="button" class="segmented-btn is-active" role="tab" aria-selected="true" data-period="month">Месяц</button>
-        <button type="button" class="segmented-btn" role="tab" aria-selected="false" data-period="year">Год</button>
-        <button type="button" class="segmented-btn" role="tab" aria-selected="false" data-period="all">Всё время</button>
-      </div>
-
-      <div class="period-nav" id="period-nav">
-        <button type="button" class="btn btn-icon btn-ghost" id="btn-period-prev" aria-label="Предыдущий период">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="m15 18-6-6 6-6"/>
-          </svg>
-        </button>
-        <span class="period-label" id="period-label">Декабрь 2026</span>
-        <button type="button" class="btn btn-icon btn-ghost" id="btn-period-next" aria-label="Следующий период">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="m9 18 6-6-6-6"/>
-          </svg>
-        </button>
-        <button type="button" class="btn btn-ghost btn-sm" id="btn-period-today" hidden>Сегодня</button>
-      </div>
-    </section>
-
-    <main class="main-content">
-      <!-- KPI-карточки -->
-      <section class="kpi-grid" aria-label="Сводка за период">
-        <article class="card kpi-card kpi-balance">
-          <div class="kpi-head">
-            <span class="kpi-title">Баланс за период</span>
-            <span class="kpi-badge" id="kpi-balance-badge">0%</span>
-          </div>
-          <p class="kpi-value" id="kpi-balance-value">0 ₽</p>
-          <p class="kpi-meta" id="kpi-balance-meta">Общий остаток: 0 ₽</p>
-        </article>
-
-        <article class="card kpi-card kpi-income">
-          <div class="kpi-head">
-            <span class="kpi-title">Доходы</span>
-            <span class="kpi-dot kpi-dot-income" aria-hidden="true"></span>
-          </div>
-          <p class="kpi-value text-income" id="kpi-income-value">0 ₽</p>
-          <p class="kpi-meta" id="kpi-income-meta">0 операций</p>
-        </article>
-
-        <article class="card kpi-card kpi-expense">
-          <div class="kpi-head">
-            <span class="kpi-title">Расходы</span>
-            <span class="kpi-dot kpi-dot-expense" aria-hidden="true"></span>
-          </div>
-          <p class="kpi-value text-expense" id="kpi-expense-value">0 ₽</p>
-          <p class="kpi-meta" id="kpi-expense-meta">0 операций</p>
-        </article>
-
-        <article class="card kpi-card kpi-savings">
-          <div class="kpi-head">
-            <span class="kpi-title">Сбережения</span>
-            <span class="kpi-dot kpi-dot-primary" aria-hidden="true"></span>
-          </div>
-          <p class="kpi-value" id="kpi-savings-value">—</p>
-          <p class="kpi-meta" id="kpi-savings-meta">Сред. расход: 0 ₽ / день</p>
-        </article>
-      </section>
-
-      <!-- Аналитика -->
-      <section class="charts-grid" aria-label="Аналитика">
-        <article class="card chart-card">
-          <div class="card-header">
-            <h2 class="card-title">По категориям</h2>
-            <div class="segmented segmented-sm" role="tablist" aria-label="Тип диаграммы категорий">
-              <button type="button" class="segmented-btn is-active" role="tab" aria-selected="true" data-chart-type="expense">Расходы</button>
-              <button type="button" class="segmented-btn" role="tab" aria-selected="false" data-chart-type="income">Доходы</button>
-            </div>
-          </div>
-          <div class="donut-layout" id="donut-container"></div>
-        </article>
-
-        <article class="card chart-card">
-          <div class="card-header">
-            <div>
-              <h2 class="card-title">Динамика</h2>
-              <p class="card-subtitle" id="bar-subtitle">Последние 6 месяцев</p>
-            </div>
-            <div class="bar-legend" aria-hidden="true">
-              <span class="legend-chip"><i class="dot dot-income"></i>Доходы</span>
-              <span class="legend-chip"><i class="dot dot-expense"></i>Расходы</span>
-            </div>
-          </div>
-          <div class="bar-chart-wrap" id="bar-chart-container"></div>
-        </article>
-      </section>
-
-      <!-- История операций -->
-      <section class="card history-card" aria-label="История операций">
-        <div class="card-header history-header">
-          <div>
-            <h2 class="card-title">История операций</h2>
-            <p class="card-subtitle" id="history-summary">Показано 0 операций</p>
-          </div>
-          <button type="button" class="btn btn-ghost btn-sm" id="btn-reset-filters" hidden>Сбросить фильтры</button>
-        </div>
-
-        <div class="filters-bar">
-          <div class="segmented segmented-sm" role="tablist" aria-label="Фильтр по типу операции">
-            <button type="button" class="segmented-btn is-active" role="tab" aria-selected="true" data-filter-type="all">Все</button>
-            <button type="button" class="segmented-btn" role="tab" aria-selected="false" data-filter-type="expense">Расходы</button>
-            <button type="button" class="segmented-btn" role="tab" aria-selected="false" data-filter-type="income">Доходы</button>
-          </div>
-
-          <select id="filter-category" class="control" aria-label="Фильтр по категории">
-            <option value="all">Все категории</option>
-          </select>
-
-          <div class="search-wrap">
-            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="8"/>
-              <path d="m21 21-4.3-4.3"/>
+  <div class="bi-shell">
+    <!-- Left Navigation & Period Slicers Sidebar -->
+    <aside class="sidebar" aria-label="Навигация и фильтры периода">
+      <div class="sidebar-top">
+        <a href="#home" class="brand" data-nav="home">
+          <span class="brand-logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none">
+              <rect x="3" y="12" width="4" height="9" rx="1" fill="#f5b841"/>
+              <rect x="10" y="7" width="4" height="14" rx="1" fill="#6c8ef2"/>
+              <rect x="17" y="3" width="4" height="18" rx="1" fill="#d9f900"/>
             </svg>
-            <input type="search" id="filter-search" class="control search-input" placeholder="Поиск по описанию или категории ( / )" aria-label="Поиск операций">
+          </span>
+          <span class="brand-name">FinTrack<span class="brand-dot">.pro</span></span>
+        </a>
+
+        <button type="button" id="btn-mobile-menu" class="btn-icon mobile-menu-btn" aria-label="Открыть меню" aria-expanded="false">
+          ☰
+        </button>
+      </div>
+
+      <div id="sidebar-collapsible" class="sidebar-collapsible">
+        <!-- 3 Pages Navigation -->
+        <nav class="side-nav" aria-label="Разделы приложения">
+          <a href="#home" class="side-nav-link is-active" data-nav="home">
+            <span class="nav-ico" aria-hidden="true">▤</span>
+            <span>Главная</span>
+          </a>
+          <a href="#transactions" class="side-nav-link" data-nav="transactions">
+            <span class="nav-ico" aria-hidden="true">⇄</span>
+            <span>Транзакции</span>
+            <span id="nav-tx-badge" class="nav-badge">0</span>
+          </a>
+          <a href="#analytics" class="side-nav-link" data-nav="analytics">
+            <span class="nav-ico" aria-hidden="true">◔</span>
+            <span>Аналитика</span>
+          </a>
+        </nav>
+
+        <!-- Slicers matching reference BI dashboard -->
+        <div class="slicers-stack">
+          <div class="slicer-group">
+            <div class="slicer-header">
+              <span class="slicer-title">Год</span>
+              <button type="button" class="slicer-clear" data-clear-slicer="year" title="Показать все годы" aria-label="Сбросить фильтр года">✕</button>
+            </div>
+            <div id="slicer-years" class="slicer-list" role="group" aria-label="Выбор года"></div>
           </div>
 
-          <select id="filter-sort" class="control" aria-label="Сортировка операций">
-            <option value="date_desc">Сначала новые</option>
-            <option value="date_asc">Сначала старые</option>
-            <option value="amount_desc">Сначала крупные</option>
-            <option value="amount_asc">Сначала мелкие</option>
-          </select>
+          <div class="slicer-group">
+            <div class="slicer-header">
+              <span class="slicer-title">Квартал</span>
+              <button type="button" class="slicer-clear" data-clear-slicer="quarter" title="Сбросить квартал" aria-label="Сбросить фильтр квартала">✕</button>
+            </div>
+            <div id="slicer-quarters" class="slicer-grid-2" role="group" aria-label="Выбор квартала"></div>
+          </div>
+
+          <div class="slicer-group">
+            <div class="slicer-header">
+              <span class="slicer-title">Месяц</span>
+              <button type="button" class="slicer-clear" data-clear-slicer="month" title="Сбросить месяц" aria-label="Сбросить фильтр месяца">✕</button>
+            </div>
+            <div id="slicer-months" class="slicer-grid-2" role="group" aria-label="Выбор месяца"></div>
+          </div>
         </div>
 
-        <div id="tx-list" class="tx-list"></div>
-      </section>
-    </main>
+        <div class="sidebar-footer">
+          <div class="sidebar-selects">
+            <select id="currency-select" class="side-select" aria-label="Валюта">
+              <option value="RUB">₽ RUB</option>
+              <option value="USD">$ USD</option>
+              <option value="EUR">€ EUR</option>
+              <option value="KZT">₸ KZT</option>
+              <option value="BYN">Br BYN</option>
+            </select>
+            <select id="theme-select" class="side-select" aria-label="Тема">
+              <option value="dark">Тёмная BI</option>
+              <option value="light">Светлая</option>
+            </select>
+          </div>
+          <div class="sidebar-tools">
+            <button type="button" id="btn-open-categories" class="side-tool-btn">Категории</button>
+            <button type="button" id="btn-export-json" class="side-tool-btn">Экспорт JSON</button>
+            <button type="button" id="btn-export-csv" class="side-tool-btn">Экспорт CSV</button>
+            <button type="button" id="btn-open-import" class="side-tool-btn">Импорт</button>
+            <button type="button" id="btn-reset-data" class="side-tool-btn side-tool-danger">Сброс</button>
+          </div>
+        </div>
+      </div>
+    </aside>
 
-    <footer class="app-footer">
-      <span>Все данные хранятся локально в вашем браузере.</span>
-      <span class="footer-shortcuts">Клавиши: <kbd>N</kbd> новая операция · <kbd>/</kbd> поиск · <kbd>Esc</kbd> закрыть окно</span>
-    </footer>
+    <!-- Main Dashboard Canvas -->
+    <div class="workspace-canvas">
+      <header class="page-topbar">
+        <div class="page-heading">
+          <h1 id="page-title" class="page-title">Бюджет доходов и расходов</h1>
+          <span id="active-period-label" class="period-pill">Весь 2026 год</span>
+        </div>
+
+        <div class="page-topbar-actions">
+          <button type="button" id="btn-quick-add" class="btn btn-lime">+ Новая операция</button>
+        </div>
+      </header>
+
+      <!-- PAGE 1: ГЛАВНАЯ (BI Overview matching reference image) -->
+      <main id="page-home" class="page-view" data-page-view="home">
+        <!-- 4 KPI Cards with sparklines & circular gauge -->
+        <section class="kpi-row" aria-label="Ключевые показатели">
+          <article class="kpi-bi-card">
+            <div class="kpi-bi-main">
+              <span class="kpi-bi-title">Доходы</span>
+              <strong id="kpi-income" class="kpi-bi-value">0 ₽</strong>
+              <div class="kpi-progress-row">
+                <div class="kpi-progress-track">
+                  <div id="kpi-income-bar" class="kpi-progress-fill fill-gold"></div>
+                </div>
+                <span id="kpi-income-pct" class="kpi-progress-pct">0%</span>
+              </div>
+            </div>
+            <div id="spark-income" class="kpi-spark" aria-hidden="true"></div>
+          </article>
+
+          <article class="kpi-bi-card">
+            <div class="kpi-bi-main">
+              <span class="kpi-bi-title">Баланс</span>
+              <strong id="kpi-balance" class="kpi-bi-value">0 ₽</strong>
+              <div class="kpi-progress-row">
+                <div class="kpi-progress-track">
+                  <div id="kpi-balance-bar" class="kpi-progress-fill fill-blue"></div>
+                </div>
+                <span id="kpi-balance-pct" class="kpi-progress-pct">0%</span>
+              </div>
+            </div>
+            <div id="gauge-savings" class="kpi-gauge" aria-label="Норма сбережений"></div>
+          </article>
+
+          <article class="kpi-bi-card">
+            <div class="kpi-bi-main">
+              <span class="kpi-bi-title">Расходы</span>
+              <strong id="kpi-expense" class="kpi-bi-value">0 ₽</strong>
+              <div class="kpi-progress-row">
+                <div class="kpi-progress-track">
+                  <div id="kpi-expense-bar" class="kpi-progress-fill fill-lime"></div>
+                </div>
+                <span id="kpi-expense-pct" class="kpi-progress-pct">0%</span>
+              </div>
+            </div>
+            <div id="spark-expense" class="kpi-spark" aria-hidden="true"></div>
+          </article>
+
+          <article class="kpi-bi-card kpi-bi-card-deep">
+            <div class="kpi-bi-main">
+              <span class="kpi-bi-title">Средний чек расхода</span>
+              <strong id="kpi-avg-expense" class="kpi-bi-value">0 ₽</strong>
+              <div class="kpi-progress-row">
+                <div class="kpi-progress-track">
+                  <div id="kpi-ops-bar" class="kpi-progress-fill fill-light"></div>
+                </div>
+                <span id="kpi-ops-count" class="kpi-progress-pct">0 опер.</span>
+              </div>
+            </div>
+            <div id="spark-net" class="kpi-spark" aria-hidden="true"></div>
+          </article>
+        </section>
+
+        <!-- Bento Grid matching reference image -->
+        <section class="home-bento">
+          <div class="home-charts-col">
+            <!-- Row 1: Line chart + Vertical Bar/Line Income -->
+            <div class="bento-row-2">
+              <article class="bi-card">
+                <div class="bi-card-head">
+                  <div>
+                    <h2 class="bi-card-title">Доходы и расходы</h2>
+                    <span class="bi-card-sub">По месяцам года</span>
+                  </div>
+                  <div class="bi-legend">
+                    <span class="legend-item"><i class="leg-line leg-gold"></i>доходы</span>
+                    <span class="legend-item"><i class="leg-line leg-blue"></i>баланс</span>
+                    <span class="legend-item"><i class="leg-line leg-lime"></i>расходы</span>
+                  </div>
+                </div>
+                <div id="chart-overview-lines" class="chart-box"></div>
+              </article>
+
+              <article class="bi-card">
+                <div class="bi-card-head">
+                  <div>
+                    <h2 class="bi-card-title">Доходы</h2>
+                    <span class="bi-card-sub">Месячная динамика</span>
+                  </div>
+                  <div class="bi-legend">
+                    <span class="legend-item"><i class="leg-bar"></i>объём</span>
+                    <span class="legend-item"><i class="leg-line leg-gold"></i>факт</span>
+                  </div>
+                </div>
+                <div id="chart-income-combo" class="chart-box"></div>
+              </article>
+            </div>
+
+            <!-- Row 2: Top Income Sources + Vertical Bar/Line Expenses -->
+            <div class="bento-row-2">
+              <article class="bi-card">
+                <div class="bi-card-head">
+                  <div>
+                    <h2 class="bi-card-title">Источники доходов</h2>
+                    <span class="bi-card-sub">По категориям за период</span>
+                  </div>
+                  <div class="bi-legend">
+                    <span class="legend-item"><i class="leg-dot leg-dot-blue"></i>поступления</span>
+                  </div>
+                </div>
+                <div id="home-income-bars" class="hbars-dark"></div>
+              </article>
+
+              <article class="bi-card">
+                <div class="bi-card-head">
+                  <div>
+                    <h2 class="bi-card-title">Расходы</h2>
+                    <span class="bi-card-sub">Месячная динамика</span>
+                  </div>
+                  <div class="bi-legend">
+                    <span class="legend-item"><i class="leg-bar"></i>объём</span>
+                    <span class="legend-item"><i class="leg-line leg-lime"></i>факт</span>
+                  </div>
+                </div>
+                <div id="chart-expense-combo" class="chart-box"></div>
+              </article>
+            </div>
+          </div>
+
+          <!-- Contrasting White Card on the Right (exact reference visual anchor) -->
+          <aside class="bi-card bi-card-white" aria-label="Структура расходов">
+            <div class="bi-card-head">
+              <div>
+                <h2 class="bi-card-title">Структура расходов</h2>
+                <span class="bi-card-sub">Категории за период</span>
+              </div>
+              <div class="bi-legend">
+                <span class="legend-item"><i class="leg-sq leg-sq-gray"></i>лимит</span>
+                <span class="legend-item"><i class="leg-sq leg-sq-lime"></i>факт</span>
+              </div>
+            </div>
+            <div id="home-expense-structure" class="hbars-white"></div>
+          </aside>
+        </section>
+      </main>
+
+      <!-- PAGE 2: ТРАНЗАКЦИИ С ФИЛЬТРАМИ -->
+      <section id="page-transactions" class="page-view hidden" data-page-view="transactions">
+        <div class="tx-page-grid">
+          <!-- Left: Add/Edit Transaction Form -->
+          <article class="bi-card tx-form-card">
+            <div class="bi-card-head">
+              <h2 id="form-title" class="bi-card-title">Новая операция</h2>
+              <button type="button" id="btn-cancel-edit" class="btn btn-ghost btn-sm hidden">Отменить</button>
+            </div>
+
+            <form id="tx-form" class="tx-form" novalidate>
+              <div class="segmented" role="radiogroup" aria-label="Тип операции">
+                <input type="radio" name="tx-type" id="type-expense" value="expense" class="segmented-input" checked>
+                <label for="type-expense" class="segmented-label segmented-expense">Расход</label>
+
+                <input type="radio" name="tx-type" id="type-income" value="income" class="segmented-input">
+                <label for="type-income" class="segmented-label segmented-income">Доход</label>
+              </div>
+
+              <div class="form-row">
+                <div class="field">
+                  <label for="tx-amount" class="field-label">Сумма</label>
+                  <input
+                    type="text"
+                    id="tx-amount"
+                    class="field-input"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    placeholder="0.00"
+                    required
+                  >
+                </div>
+
+                <div class="field">
+                  <label for="tx-date" class="field-label">Дата</label>
+                  <input type="date" id="tx-date" class="field-input" required>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="tx-category" class="field-label">Категория</label>
+                <select id="tx-category" class="field-input" required></select>
+              </div>
+
+              <div class="field">
+                <label for="tx-note" class="field-label">Комментарий <span class="optional">(необязательно)</span></label>
+                <input
+                  type="text"
+                  id="tx-note"
+                  class="field-input"
+                  maxlength="120"
+                  placeholder="Например: Оплата интернета или Аванс"
+                >
+              </div>
+
+              <p id="tx-form-error" class="form-error hidden" role="alert" aria-live="polite"></p>
+
+              <button type="submit" id="tx-submit-btn" class="btn btn-lime btn-block">
+                Добавить операцию
+              </button>
+            </form>
+          </article>
+
+          <!-- Right: Filters + History List -->
+          <article class="bi-card tx-history-card">
+            <div class="bi-card-head">
+              <div class="title-with-badge">
+                <h2 class="bi-card-title">Лента операций</h2>
+                <span id="tx-count-badge" class="badge">0</span>
+              </div>
+              <button type="button" id="btn-reset-filters" class="btn btn-ghost btn-sm hidden">
+                Сбросить фильтры
+              </button>
+            </div>
+
+            <div class="filters-panel">
+              <input
+                type="search"
+                id="filter-search"
+                class="field-input filter-search"
+                placeholder="Поиск по комментарию или категории..."
+                aria-label="Поиск операций"
+              >
+              <select id="filter-type" class="field-input" aria-label="Фильтр по типу">
+                <option value="all">Все типы</option>
+                <option value="expense">Только расходы</option>
+                <option value="income">Только доходы</option>
+              </select>
+              <select id="filter-category" class="field-input" aria-label="Фильтр по категории">
+                <option value="all">Все категории</option>
+              </select>
+              <select id="filter-sort" class="field-input" aria-label="Сортировка">
+                <option value="date_desc">Сначала новые</option>
+                <option value="date_asc">Сначала старые</option>
+                <option value="amount_desc">Сумма по убыванию</option>
+                <option value="amount_asc">Сумма по возрастанию</option>
+              </select>
+              <div class="filter-dates-row">
+                <label class="filter-date-field">
+                  <span>С:</span>
+                  <input type="date" id="filter-date-from" class="field-input" aria-label="Фильтр дата с">
+                </label>
+                <label class="filter-date-field">
+                  <span>По:</span>
+                  <input type="date" id="filter-date-to" class="field-input" aria-label="Фильтр дата по">
+                </label>
+              </div>
+            </div>
+
+            <div id="tx-filtered-summary" class="tx-filtered-summary"></div>
+
+            <ul id="tx-list" class="tx-list" aria-live="polite"></ul>
+
+            <div id="tx-empty" class="empty-state hidden">
+              <span class="empty-icon" aria-hidden="true">🧾</span>
+              <p class="empty-title">Операций не найдено</p>
+              <p id="tx-empty-desc" class="empty-desc">
+                Внесите первый доход или расход через форму слева.
+              </p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- PAGE 3: АНАЛИТИКА -->
+      <section id="page-analytics" class="page-view hidden" data-page-view="analytics">
+        <div class="analytics-top-bar">
+          <div class="segmented segmented-sm" role="group" aria-label="Вид аналитики">
+            <button type="button" id="analytics-btn-expense" class="segmented-btn is-active" data-analytics-type="expense">
+              Расходы
+            </button>
+            <button type="button" id="analytics-btn-income" class="segmented-btn" data-analytics-type="income">
+              Доходы
+            </button>
+          </div>
+          <div id="analytics-metrics-pills" class="analytics-metrics-pills"></div>
+        </div>
+
+        <div class="analytics-grid">
+          <article class="bi-card">
+            <div class="bi-card-head">
+              <div>
+                <h2 class="bi-card-title">Кольцевая диаграмма</h2>
+                <span class="bi-card-sub">Клик по сегменту фильтрует операции</span>
+              </div>
+            </div>
+            <div id="donut-container" class="donut-container"></div>
+            <div id="analytics-donut-empty" class="empty-state hidden">
+              <span class="empty-icon" aria-hidden="true">◔</span>
+              <p class="empty-title">Нет данных за период</p>
+              <p class="empty-desc">Добавьте операции, чтобы построить распределение.</p>
+            </div>
+          </article>
+
+          <article class="bi-card bi-card-white">
+            <div class="bi-card-head">
+              <div>
+                <h2 class="bi-card-title">Детализация по категориям</h2>
+                <span class="bi-card-sub">Доля, сумма и количество операций</span>
+              </div>
+            </div>
+            <ul id="category-breakdown" class="breakdown-list"></ul>
+            <div id="analytics-list-empty" class="empty-state hidden">
+              <p class="empty-title">Категории не заполнены</p>
+            </div>
+          </article>
+        </div>
+
+        <article class="bi-card">
+          <div class="bi-card-head">
+            <div>
+              <h2 class="bi-card-title">Годовая динамика: Доходы vs Расходы</h2>
+              <span id="analytics-year-sub" class="bi-card-sub">Сравнение по месяцам</span>
+            </div>
+            <div class="bi-legend">
+              <span class="legend-item"><i class="leg-sq leg-sq-gold"></i>Доходы</span>
+              <span class="legend-item"><i class="leg-sq leg-sq-lime"></i>Расходы</span>
+              <span class="legend-item"><i class="leg-line leg-blue"></i>Чистый поток</span>
+            </div>
+          </div>
+          <div id="analytics-monthly-comparison" class="chart-box chart-box-tall"></div>
+        </article>
+      </section>
+    </div>
   </div>
 
-  <!-- Модальное окно: добавление / редактирование операции -->
-  <dialog class="modal" id="tx-modal" aria-labelledby="tx-modal-title">
-    <form class="modal-card" id="tx-form" novalidate>
-      <div class="modal-header">
-        <h2 class="modal-title" id="tx-modal-title">Новая операция</h2>
-        <button type="button" class="btn btn-icon btn-ghost" data-close-dialog="tx-modal" aria-label="Закрыть">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M18 6 6 18M6 6l12 12"/>
-          </svg>
-        </button>
+  <!-- Модальное окно управления категориями -->
+  <dialog id="categories-dialog" class="modal" aria-labelledby="cat-dialog-title">
+    <div class="modal-header">
+      <h2 id="cat-dialog-title" class="modal-title">Управление категориями</h2>
+      <button type="button" class="btn-icon" data-close-dialog="categories-dialog" aria-label="Закрыть">✕</button>
+    </div>
+
+    <div class="modal-body">
+      <form id="cat-form" class="cat-form" novalidate>
+        <h3 class="section-subtitle">Новая категория</h3>
+        <div class="form-row">
+          <div class="field">
+            <label for="cat-name" class="field-label">Название</label>
+            <input type="text" id="cat-name" class="field-input" maxlength="32" placeholder="Например: Спортзал" required>
+          </div>
+          <div class="field">
+            <label for="cat-type" class="field-label">Тип</label>
+            <select id="cat-type" class="field-input">
+              <option value="expense">Расход</option>
+              <option value="income">Доход</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="field">
+            <span class="field-label">Иконка</span>
+            <div id="cat-icon-picker" class="icon-picker" role="radiogroup" aria-label="Выбор иконки"></div>
+          </div>
+          <div class="field field-color">
+            <label for="cat-color" class="field-label">Цвет</label>
+            <input type="color" id="cat-color" class="color-input" value="#d9f900">
+          </div>
+        </div>
+
+        <p id="cat-form-error" class="form-error hidden" role="alert"></p>
+        <button type="submit" class="btn btn-lime">Добавить категорию</button>
+      </form>
+
+      <div class="cat-lists-wrap">
+        <h3 class="section-subtitle">Существующие категории</h3>
+        <ul id="cat-manage-list" class="cat-manage-list"></ul>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Модальное окно импорта JSON -->
+  <dialog id="import-dialog" class="modal modal-sm" aria-labelledby="import-dialog-title">
+    <div class="modal-header">
+      <h2 id="import-dialog-title" class="modal-title">Импорт из JSON</h2>
+      <button type="button" class="btn-icon" data-close-dialog="import-dialog" aria-label="Закрыть">✕</button>
+    </div>
+
+    <form id="import-form" class="modal-body" novalidate>
+      <div class="field">
+        <label for="import-file" class="field-label">Файл резервной копии (.json)</label>
+        <input type="file" id="import-file" class="field-input" accept=".json,application/json">
       </div>
 
-      <div class="modal-body">
-        <div class="segmented segmented-full" role="tablist" aria-label="Тип операции">
-          <button type="button" class="segmented-btn is-active is-expense" role="tab" aria-selected="true" data-tx-type="expense">Расход</button>
-          <button type="button" class="segmented-btn" role="tab" aria-selected="false" data-tx-type="income">Доход</button>
-        </div>
+      <div id="import-preview" class="import-preview hidden"></div>
+      <p id="import-error" class="form-error hidden" role="alert"></p>
 
-        <div class="field">
-          <label for="tx-amount" class="field-label">Сумма <span class="required">*</span></label>
-          <div class="amount-input-wrap">
-            <input type="text" id="tx-amount" class="control control-lg amount-input" inputmode="decimal" placeholder="0,00" autocomplete="off" required>
-            <span class="amount-currency" id="tx-currency-symbol">₽</span>
-          </div>
-        </div>
-
-        <div class="field-row">
-          <div class="field">
-            <div class="field-label-row">
-              <label for="tx-category" class="field-label">Категория <span class="required">*</span></label>
-              <button type="button" class="link-btn" id="btn-quick-manage-cats">+ Категория</button>
-            </div>
-            <select id="tx-category" class="control" required></select>
-          </div>
-
-          <div class="field">
-            <label for="tx-date" class="field-label">Дата <span class="required">*</span></label>
-            <input type="date" id="tx-date" class="control" required>
-          </div>
-        </div>
-
-        <div class="field">
-          <label for="tx-note" class="field-label">Описание</label>
-          <input type="text" id="tx-note" class="control" maxlength="160" placeholder="Например: аренда квартиры за месяц">
-        </div>
-
-        <p class="form-error" id="tx-form-error" role="alert" hidden></p>
-      </div>
+      <fieldset class="field radio-group">
+        <legend class="field-label">Режим импорта</legend>
+        <label class="radio-option">
+          <input type="radio" name="import-mode" value="merge" checked>
+          <span>Объединить с текущими (без дубликатов по ID)</span>
+        </label>
+        <label class="radio-option">
+          <input type="radio" name="import-mode" value="replace">
+          <span>Заменить все текущие данные</span>
+        </label>
+      </fieldset>
 
       <div class="modal-footer">
-        <button type="button" class="btn btn-secondary" data-close-dialog="tx-modal">Отмена</button>
-        <div class="modal-footer-right">
-          <button type="button" class="btn btn-secondary" id="btn-tx-save-more">Сохранить и ещё</button>
-          <button type="submit" class="btn btn-primary" id="btn-tx-submit">Сохранить</button>
-        </div>
+        <button type="button" class="btn btn-secondary" data-close-dialog="import-dialog">Отмена</button>
+        <button type="submit" id="btn-confirm-import" class="btn btn-lime" disabled>Импортировать</button>
       </div>
     </form>
   </dialog>
 
-  <!-- Модальное окно: управление категориями -->
-  <dialog class="modal modal-wide" id="categories-modal" aria-labelledby="categories-modal-title">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h2 class="modal-title" id="categories-modal-title">Категории</h2>
-        <button type="button" class="btn btn-icon btn-ghost" data-close-dialog="categories-modal" aria-label="Закрыть">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M18 6 6 18M6 6l12 12"/>
-          </svg>
-        </button>
-      </div>
-
-      <div class="modal-body">
-        <div class="segmented segmented-full" role="tablist" aria-label="Тип категорий">
-          <button type="button" class="segmented-btn is-active" role="tab" aria-selected="true" data-cat-tab="expense">Расходы</button>
-          <button type="button" class="segmented-btn" role="tab" aria-selected="false" data-cat-tab="income">Доходы</button>
-        </div>
-
-        <div class="cat-list" id="cat-list"></div>
-
-        <form class="cat-editor" id="cat-form" novalidate>
-          <h3 class="cat-editor-title" id="cat-editor-title">Добавить категорию</h3>
-          <div class="cat-editor-grid">
-            <div class="field">
-              <label for="cat-name" class="field-label">Название</label>
-              <input type="text" id="cat-name" class="control" maxlength="32" placeholder="Например: Автомобиль" required>
-            </div>
-            <div class="field field-emoji">
-              <label for="cat-icon" class="field-label">Иконка</label>
-              <input type="text" id="cat-icon" class="control emoji-input" maxlength="4" value="🏷️" required>
-            </div>
-            <div class="field field-color">
-              <label for="cat-color" class="field-label">Цвет</label>
-              <input type="color" id="cat-color" class="color-picker" value="#6366f1">
-            </div>
-          </div>
-
-          <div class="emoji-swatches" id="emoji-swatches" aria-label="Быстрый выбор иконки"></div>
-          <div class="color-swatches" id="color-swatches" aria-label="Быстрый выбор цвета"></div>
-
-          <p class="form-error" id="cat-form-error" role="alert" hidden></p>
-
-          <div class="cat-editor-actions">
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-cat-cancel-edit" hidden>Отменить правку</button>
-            <button type="submit" class="btn btn-primary btn-sm" id="btn-cat-submit">Добавить категорию</button>
-          </div>
-        </form>
+  <!-- Универсальное модальное окно подтверждения -->
+  <dialog id="confirm-dialog" class="modal modal-sm" aria-labelledby="confirm-dialog-title">
+    <div class="modal-header">
+      <h2 id="confirm-dialog-title" class="modal-title">Подтверждение</h2>
+      <button type="button" class="btn-icon" data-close-dialog="confirm-dialog" aria-label="Закрыть">✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="confirm-dialog-message" class="confirm-message"></p>
+      <div class="modal-footer">
+        <button type="button" id="confirm-cancel-btn" class="btn btn-secondary">Отмена</button>
+        <button type="button" id="confirm-ok-btn" class="btn btn-danger">Подтвердить</button>
       </div>
     </div>
   </dialog>
 
-  <!-- Модальное окно: настройки, экспорт, импорт -->
-  <dialog class="modal" id="data-modal" aria-labelledby="data-modal-title">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h2 class="modal-title" id="data-modal-title">Настройки и данные</h2>
-        <button type="button" class="btn btn-icon btn-ghost" data-close-dialog="data-modal" aria-label="Закрыть">
-          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M18 6 6 18M6 6l12 12"/>
-          </svg>
-        </button>
-      </div>
-
-      <div class="modal-body data-sections">
-        <section class="data-section">
-          <h3 class="data-section-title">Валюта отображения</h3>
-          <select id="settings-currency" class="control" aria-label="Валюта">
-            <option value="RUB">₽ Российский рубль (RUB)</option>
-            <option value="USD">$ Доллар США (USD)</option>
-            <option value="EUR">€ Евро (EUR)</option>
-            <option value="KZT">₸ Казахстанский тенге (KZT)</option>
-            <option value="BYN">Br Белорусский рубль (BYN)</option>
-            <option value="UAH">₴ Украинская гривна (UAH)</option>
-          </select>
-        </section>
-
-        <section class="data-section">
-          <h3 class="data-section-title">Экспорт</h3>
-          <p class="data-section-desc">Сохраните резервную копию в JSON или таблицу операций для Excel в CSV.</p>
-          <div class="btn-group">
-            <button type="button" class="btn btn-secondary" id="btn-export-json">Экспорт JSON (бэкап)</button>
-            <button type="button" class="btn btn-secondary" id="btn-export-csv">Экспорт CSV (Excel)</button>
-          </div>
-        </section>
-
-        <section class="data-section">
-          <h3 class="data-section-title">Импорт из JSON</h3>
-          <div class="radio-row">
-            <label class="radio-label">
-              <input type="radio" name="import-mode" value="merge" checked>
-              Объединить (без дубликатов)
-            </label>
-            <label class="radio-label">
-              <input type="radio" name="import-mode" value="replace">
-              Заменить текущие данные
-            </label>
-          </div>
-          <label class="btn btn-secondary file-btn">
-            <span>Выбрать JSON-файл</span>
-            <input type="file" id="input-import-json" accept="application/json,.json" hidden>
-          </label>
-        </section>
-
-        <section class="data-section">
-          <h3 class="data-section-title">Демо-данные</h3>
-          <p class="data-section-desc">Добавит пример операций за последние 3 месяца, чтобы сразу оценить графики и фильтры.</p>
-          <button type="button" class="btn btn-secondary" id="btn-load-demo">Загрузить демо-данные</button>
-        </section>
-
-        <section class="data-section data-section-danger">
-          <h3 class="data-section-title">Опасная зона</h3>
-          <p class="data-section-desc">Удаляет все операции и пользовательские категории из браузера.</p>
-          <div class="danger-actions" id="clear-confirm-wrap">
-            <button type="button" class="btn btn-danger-outline" id="btn-clear-request">Удалить все данные</button>
-            <div class="confirm-inline" id="clear-confirm-inline" hidden>
-              <span class="confirm-text">Точно удалить всё?</span>
-              <button type="button" class="btn btn-danger btn-sm" id="btn-clear-confirm">Да, удалить</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-clear-cancel">Отмена</button>
-            </div>
-          </div>
-        </section>
-      </div>
-    </div>
-  </dialog>
-
-  <!-- Тултип для графиков -->
-  <div class="chart-tooltip" id="chart-tooltip" role="tooltip" hidden></div>
-
-  <!-- Toast-уведомления -->
-  <div class="toast-container" id="toast-container" aria-live="polite" aria-atomic="false"></div>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
 </body>
 </html>
